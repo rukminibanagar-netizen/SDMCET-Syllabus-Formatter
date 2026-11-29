@@ -12,7 +12,10 @@ import Home from './pages/Home';
 import UGCourses from './pages/UGCourses';
 import PGCourses from './pages/PGCourses';
 import SyllabusStudio from './pages/SyllabusStudio';
+import SchemeCourses from './pages/SchemeCourses';
 import AdminApprovals from './pages/AdminApprovals';
+import HODDashboard from './pages/HODDashboard';
+import PublishedBooks from './pages/PublishedBooks';
 import About from './pages/About';
 import Help from './pages/Help';
 
@@ -60,14 +63,26 @@ function Shell() {
             <Route path="/pg" element={<RequireAuth><PGCourses /></RequireAuth>} />
             <Route path="/pg/:deptId" element={<RequireAuth><PGCourses /></RequireAuth>} />
             <Route path="/pg/:deptId/semester/:sem" element={<RequireAuth><PGCourses /></RequireAuth>} />
+            {/* Courses list for chosen scheme (matches user screenshot /syllabus/ug/cse/1/2022) */}
             <Route
               path="/syllabus/:category/:deptId/:sem/:schemeId"
+              element={<RequireAuth><SchemeCourses /></RequireAuth>}
+            />
+            {/* Syllabus Studio editor/preview for a specific course or new course */}
+            <Route
+              path="/syllabus/:category/:deptId/:sem/:schemeId/:courseId"
               element={<RequireAuth><SyllabusStudio /></RequireAuth>}
             />
+
+            {/* Published Syllabus Books View (Accessible to all authenticated staff/students) */}
+            <Route path="/published" element={<RequireAuth><PublishedBooks /></RequireAuth>} />
 
             {/* About and Help (the navbar links) */}
             <Route path="/about" element={<RequireAuth><About /></RequireAuth>} />
             <Route path="/help" element={<RequireAuth><Help /></RequireAuth>} />
+
+            {/* HOD only */}
+            <Route path="/hod" element={<RequireAuth role="hod"><HODDashboard /></RequireAuth>} />
 
             {/* Admin only */}
             <Route path="/admin" element={<RequireAuth role="admin"><AdminApprovals /></RequireAuth>} />

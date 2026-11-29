@@ -11,9 +11,9 @@ body {
   background-color: #0f172a;
 }
 
-/* Formal Times New Roman academic font for the syllabus document */
+/* Official SDMCET BoS academic font for the syllabus document */
 .sdmcet-doc-font {
-  font-family: 'Times New Roman', Times, serif;
+  font-family: Arial, "Arial MT", Calibri, sans-serif;
 }
 
 /* Click-to-edit text inside the official preview (screen only) */
@@ -23,13 +23,16 @@ body {
   cursor: text;
   transition: background-color 0.15s, box-shadow 0.15s;
 }
+
 .editable-field:hover {
   background-color: rgba(14, 165, 233, 0.12);
 }
+
 .editable-field:focus {
   background-color: rgba(251, 146, 60, 0.18);
   box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.55);
 }
+
 .editable-field:empty::before {
   content: attr(data-placeholder);
   color: #94a3b8;
@@ -37,49 +40,183 @@ body {
   font-weight: 400;
 }
 
-/* Print / Export PDF: only the syllabus page is printed */
+/* Screen layout for multi-page syllabus preview (consistent A4 proportions) */
+.sdmcet-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  max-width: 210mm;
+  min-height: 297mm;
+}
+
+/* Print / Export PDF: multi-page syllabus rendering matching official BoS format */
 @media print {
   @page {
+    size: A4;
     margin: 12mm;
   }
+
   html,
   body {
-    background: white !important;
-  }
-  .no-print {
-    display: none !important;
-  }
-  .app-shell {
-    background: none !important;
-    min-height: 0 !important;
-  }
-  main {
-    max-width: none !important;
-    padding: 0 !important;
-  }
-  .syllabus-print-container {
-    box-shadow: none !important;
-    border: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
-    max-width: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
-  .syllabus-print-container table,
-  .syllabus-print-container tr {
-    break-inside: avoid;
+
+  /* Completely hide all UI navigation, headers, footers, buttons, and chrome */
+  .no-print,
+  header,
+  nav,
+  aside,
+  [role="navigation"],
+  button,
+  .no-print * {
+    display: none !important;
   }
-  .syllabus-print-container * {
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+
+  /* Reset outer application wrappers so zero padding/margin leaks into print pages */
+  #root,
+  .app-shell,
+  main,
+  .space-y-6,
+  .space-y-8,
+  .pb-20,
+  .sdmcet-pages-container,
+  .sdmcet-book-container {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    height: auto !important;
+    display: block !important;
   }
+
+  /* Exact A4 page box: 297mm - 24mm (margins) = 273mm printable height */
+  .sdmcet-page {
+    box-sizing: border-box !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    height: 273mm !important;
+    max-height: 273mm !important;
+    min-height: 273mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: var(--print-font-size, 10.5pt) !important;
+    line-height: 1.25 !important;
+  }
+
+  /* Suppress trailing page break on the final page to prevent blank pages */
+  .sdmcet-page:last-child,
+  .sdmcet-page.sdmcet-page-last,
+  .sdmcet-page-last {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  /* Major sections or new courses start on a clean new page */
+  .sdmcet-page-break-before,
+  .sdmcet-course-start {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  /* Page body flex container */
+  .sdmcet-page-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    overflow: hidden !important;
+  }
+
+  /* Footer container anchored at the bottom */
+  .sdmcet-page-footer {
+    margin-top: auto !important;
+    flex-shrink: 0 !important;
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+  }
+
+  /* Table rendering and page break protection */
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  tr,
+  td,
+  th {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .sdmcet-page td,
+  .sdmcet-page th {
+    padding: 3px 5px !important;
+    line-height: 1.2 !important;
+  }
+
+  /* Protect discrete blocks from splitting across pages */
+  .sdmcet-block,
+  .sdmcet-unit-block,
+  .sdmcet-co-table,
+  .sdmcet-popso-table {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Preserve exact colors: cyan #00b0f0 banner, #c6d9f1 mapping cells, borders */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Reset editable hover/focus states in print */
   .editable-field,
   .editable-field:hover,
   .editable-field:focus {
-    background: none !important;
+    background: transparent !important;
     box-shadow: none !important;
     outline: none !important;
   }
+
   .editable-field:empty::before {
     content: '' !important;
   }

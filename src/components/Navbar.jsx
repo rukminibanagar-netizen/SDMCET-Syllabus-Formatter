@@ -48,27 +48,43 @@ export default function Navbar() {
               <Home className="w-4 h-4" /> Home
             </Link>
 
-            <Link
-              to="/ug"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                location.pathname.startsWith('/ug')
-                  ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              <GraduationCap className="w-4 h-4" /> UG (8 Departments)
-            </Link>
+            {/* UG and PG are only for faculty to author course syllabi */}
+            {(!user?.role || user?.role === 'faculty') && (
+              <>
+                <Link
+                  to="/ug"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                    location.pathname.startsWith('/ug')
+                      ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <GraduationCap className="w-4 h-4" /> UG (8 Departments)
+                </Link>
 
-            <Link
-              to="/pg"
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
-                location.pathname.startsWith('/pg')
-                  ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
-                  : 'text-slate-300 hover:text-white hover:bg-white/10'
-              }`}
-            >
-              <GraduationCap className="w-4 h-4" /> PG (6 Programmes)
-            </Link>
+                <Link
+                  to="/pg"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                    location.pathname.startsWith('/pg')
+                      ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <GraduationCap className="w-4 h-4" /> PG (6 Programmes)
+                </Link>
+
+                <Link
+                  to="/published"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                    isActive('/published')
+                      ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
+                      : 'text-slate-300 hover:text-white hover:bg-white/10'
+                  }`}
+                >
+                  <BookOpen className="w-4 h-4" /> Published Books
+                </Link>
+              </>
+            )}
 
             <Link
               to="/about"
@@ -91,6 +107,32 @@ export default function Navbar() {
             >
               <HelpCircle className="w-4 h-4" /> Help
             </Link>
+
+            {user?.role === 'hod' && (
+              <Link
+                to="/hod"
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                  isActive('/hod')
+                    ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
+                    : 'text-amber-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <BookOpen className="w-4 h-4" /> HOD Console
+              </Link>
+            )}
+
+            {user?.role === 'admin' && (
+              <Link
+                to="/admin"
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-colors ${
+                  isActive('/admin')
+                    ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
+                    : 'text-orange-400 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                Admin Hub
+              </Link>
+            )}
           </nav>
 
           {/* User Signout */}

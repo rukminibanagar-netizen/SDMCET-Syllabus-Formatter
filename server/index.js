@@ -28,14 +28,17 @@ app.get('/', (req, res) => res.send('SDMCET Syllabus Formatter API is running.')
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/syllabus', require('./routes/syllabus'));
 
 app.use((err, req, res, next) => {
   console.error(err);
   res.status(500).json({ message: 'Server error.' });
 });
 
-if (!process.env.MONGO_URI || !process.env.JWT_SECRET) {
-  console.error('Missing environment variables: MONGO_URI and JWT_SECRET must both be set.');
+if (!process.env.MONGO_URI || !process.env.JWT_SECRET || !process.env.ADMIN_EMAIL || !process.env.ADMIN_EMAIL_PASS) {
+  console.error(
+    'Missing required environment variables: MONGO_URI, JWT_SECRET, ADMIN_EMAIL, and ADMIN_EMAIL_PASS must all be set in environment.'
+  );
   process.exit(1);
 }
 
@@ -45,8 +48,8 @@ const User = require('./models/User');
 
 async function ensureDefaultAdmin() {
   try {
-    const adminEmail = (process.env.ADMIN_EMAIL || 'rukminibanagar@gmail.com').toLowerCase();
-    const adminPass = process.env.ADMIN_EMAIL_PASS || 'sdmcetAdmin2014';
+    const adminEmail = process.env.ADMIN_EMAIL.toLowerCase().trim();
+    const adminPass = process.env.ADMIN_EMAIL_PASS;
     const exists = await User.findOne({ email: adminEmail });
     if (!exists) {
       const hash = await bcrypt.hash(adminPass, 10);
