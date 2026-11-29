@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { UG_DEPARTMENTS, PG_DEPARTMENTS } from '../data/departments';
 import { SCHEMES, SEMESTER_COUNT } from '../data/schemes';
 import { useAuth } from '../context/AuthContext';
@@ -15,7 +15,20 @@ import SyllabusDocument from '../components/SyllabusDocument';
 import {
   Printer, ArrowLeft, Eye, Edit3,
   Upload, Image, CheckCircle2, RotateCcw,
+  Send, Save, AlertCircle, Clock,
+  AlignLeft, AlignCenter, AlignRight, AlignJustify,
+  Type, Sliders, Bold, Download,
 } from 'lucide-react';
+import { API_URL } from '../api';
+
+// SDMCET BoS Standard Default Typography specifications (calculated from official BoS PDF)
+const BOS_DEFAULT_FORMATTING = {
+  fontFamily: 'Arial, "Arial MT", sans-serif',
+  fontSize: '13pt', // Exact 13pt Arial from reference PDF
+  alignment: 'justify',
+  lineSpacing: '1.15', // Exact 15pt / 13pt line ratio from reference PDF
+  isBold: false,
+};
 
 // Drafts are kept in this browser so a refresh does not lose work.
 const loadDraft = (key) => {
@@ -47,7 +60,10 @@ function NotFound({ message }) {
 }
 
 // The Syllabus Studio (the editor page from the reference project)
-function Studio({ type, currentDept, sem, scheme, storageKey }) {
+function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnlyMode }) {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
   const makeBlank = () =>
     createBlankSyllabus({
       department: currentDept.name,
@@ -56,14 +72,84 @@ function Studio({ type, currentDept, sem, scheme, storageKey }) {
     });
 
   // Starts blank (or with the saved draft) — 100% user provided
-  const [course, setCourse] = useState(() => loadDraft(storageKey) || makeBlank());
-  const [activeTab, setActiveTab] = useState('edit'); // 'edit', 'upload', 'preview'
+  const [course, setCourse] = useState(() => (courseId === 'new' ? makeBlank() : loadDraft(storageKey) || makeBlank()));
+  const [formatting, setFormatting] = useState(BOS_DEFAULT_FORMATTING);
+  const [activeTab, setActiveTab] = useState(readOnlyMode ? 'preview' : 'edit'); // 'edit', 'upload', 'preview'
   const [rawText, setRawText] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [submissionStatus, setSubmissionStatus] = useState('draft');
+  const [hodRemarks, setHodRemarks] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [isReadOnly, setIsReadOnly] = useState(readOnlyMode);
+  const [authorInfo, setAuthorInfo] = useState('');
   const feedbackTimer = useRef(null);
 
-  useEffect(() => saveDraft(storageKey, course), [storageKey, course]);
+  useEffect(() => {
+    if (!isReadOnly) saveDraft(storageKey, course);
+  }, [storageKey, course, isReadOnly]);
+
   useEffect(() => () => clearTimeout(feedbackTimer.current), []);
+
+  // Sync draft / submission with backend
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    const userObjId = user?.id || user?._id;
+
+    if (courseId && courseId !== 'new' && courseId !== 'default') {
+      const endpoint = courseId.startsWith('draft-')
+        ? null
+        : `${API_URL}/syllabus/submission/${courseId}`;
+
+      if (endpoint && token) {
+        fetch(endpoint, { headers: { Authorization: `Bearer ${token}` } })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data) => {
+            if (data && data.syllabusData) {
+              setCourse(data.syllabusData);
+              setSubmissionStatus(data.status);
+              setHodRemarks(data.hodRemarks || '');
+              const facultyObjId = data.facultyId?._id || data.facultyId;
+              const isOwner =
+                (facultyObjId && String(facultyObjId) === String(userObjId)) ||
+                (data.facultyEmail && user?.email && data.facultyEmail.toLowerCase() === user.email.toLowerCase()) ||
+                data.isLocal ||
+                user?.role === 'admin';
+              if (!isOwner || readOnlyMode) {
+                setIsReadOnly(true);
+                setActiveTab('preview');
+              }
+              setAuthorInfo(data.facultyName || data.facultyId?.name || 'Faculty');
+            }
+          })
+          .catch(() => {});
+      } else {
+        const localKey = `syllabus-course:${type}:${currentDept.id}:${sem}:${scheme.id}:${courseId}`;
+        try {
+          const local = JSON.parse(localStorage.getItem(localKey));
+          if (local && local.syllabusData) {
+            setCourse(local.syllabusData);
+            setSubmissionStatus(local.status || 'draft');
+            setHodRemarks(local.hodRemarks || '');
+          }
+        } catch {}
+      }
+    } else if (courseId !== 'new') {
+      if (!token) return;
+      fetch(
+        `${API_URL}/syllabus/get-course?category=${type}&deptId=${currentDept.id}&sem=${sem}&schemeId=${scheme.id}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      )
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.syllabusData) {
+            setCourse(data.syllabusData);
+            setSubmissionStatus(data.status);
+            setHodRemarks(data.hodRemarks || '');
+          }
+        })
+        .catch(() => {});
+    }
+  }, [type, currentDept.id, sem, scheme.id, courseId, readOnlyMode, user]);
 
   const flash = (msg, ms = 3500) => {
     setFeedback(msg);
@@ -71,7 +157,61 @@ function Studio({ type, currentDept, sem, scheme, storageKey }) {
     feedbackTimer.current = setTimeout(() => setFeedback(''), ms);
   };
 
-  const footerLeft = `${yearLabel({ category: type, sem, dept: currentDept })} • ${scheme.label}`;
+  const handleSaveToBackend = async (submitToHOD = false) => {
+    if (isReadOnly) {
+      alert('This course syllabus is in read-only mode and can only be edited by its respective authoring faculty.');
+      return;
+    }
+    if (!course.code || !course.title) {
+      alert('Please fill in Course Code and Course Title before submitting.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${API_URL}/syllabus/save`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          courseId: courseId && courseId !== 'new' && courseId !== 'default' && !courseId.startsWith('draft-') ? courseId : undefined,
+          category: type,
+          department: currentDept.id,
+          departmentName: currentDept.name,
+          scheme: scheme.label,
+          schemeId: scheme.id,
+          year: Math.ceil(sem / 2),
+          semester: sem,
+          courseCode: course.code,
+          courseTitle: course.title,
+          syllabusData: course,
+          submitToHOD,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to save');
+      setSubmissionStatus(data.submission.status);
+      setHodRemarks(data.submission.hodRemarks || '');
+      flash(data.message, 4000);
+
+      const savedId = data.submission._id;
+      const localKey = `syllabus-course:${type}:${currentDept.id}:${sem}:${scheme.id}:${savedId}`;
+      localStorage.setItem(localKey, JSON.stringify(data.submission));
+
+      if (courseId === 'new' && savedId) {
+        navigate(`/syllabus/${type}/${currentDept.id}/${sem}/${scheme.id}/${savedId}`, { replace: true });
+      }
+    } catch (err) {
+      flash(err.message, 4000);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const footerLeft = `${yearLabel({ category: type, sem, dept: currentDept })}: 2026-27`;
 
   // Ingestion from pasted text
   const handleTextParse = () => {
@@ -122,7 +262,15 @@ function Studio({ type, currentDept, sem, scheme, storageKey }) {
   // The print layout only shows the formatted syllabus, so open the preview first
   const handlePrint = () => {
     setActiveTab('preview');
-    setTimeout(() => window.print(), 150);
+    const prevTitle = document.title;
+    // Suppress document title during print so browser print header has no title text
+    document.title = '';
+    setTimeout(() => {
+      window.print();
+      setTimeout(() => {
+        document.title = prevTitle;
+      }, 1000);
+    }, 200);
   };
 
   const tabClass = (tab) =>
@@ -136,8 +284,8 @@ function Studio({ type, currentDept, sem, scheme, storageKey }) {
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white p-4 rounded-3xl border border-slate-200 shadow-sm no-print">
         <div className="flex items-center gap-3">
           <Link
-            to={`/${type}/${currentDept.id}/semester/${sem}`}
-            title="Back to schemes"
+            to={`/syllabus/${type}/${currentDept.id}/${sem}/${scheme.id}`}
+            title="Back to courses"
             className="p-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -151,9 +299,28 @@ function Studio({ type, currentDept, sem, scheme, storageKey }) {
                 {currentDept.name} • Syllabus Studio
               </h2>
             </div>
-            <div className="text-xs text-slate-500">
-              Semester {sem} • {scheme.label} • {course.code || 'Course Code (Pending)'} —{' '}
-              {course.title || 'Course Title (Pending)'}
+            <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
+              <span>Semester {sem} • {scheme.label} • {course.code || 'Course Code (Pending)'} — {course.title || 'Course Title (Pending)'}</span>
+              {submissionStatus === 'submitted_to_hod' && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                  ⏳ Awaiting HOD Review
+                </span>
+              )}
+              {submissionStatus === 'approved_by_hod' && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                  ✓ Approved by HOD
+                </span>
+              )}
+              {submissionStatus === 'revision_requested' && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                  ⚠ Revision Requested
+                </span>
+              )}
+              {submissionStatus === 'draft' && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                  Draft
+                </span>
+              )}
             </div>
           </div>
         </div>
@@ -161,10 +328,20 @@ function Studio({ type, currentDept, sem, scheme, storageKey }) {
         {/* View Mode Controls */}
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
           <div className="flex bg-slate-100 p-1.5 rounded-2xl">
-            <button type="button" onClick={() => setActiveTab('edit')} className={tabClass('edit')}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('edit')}
+              disabled={isReadOnly}
+              className={`${tabClass('edit')} ${isReadOnly ? 'opacity-40 cursor-not-allowed' : ''}`}
+            >
               <Edit3 className="w-3.5 h-3.5" /> 1. Author / Edit
             </button>
-            <button type="button" onClick={() => setActiveTab('upload')} className={tabClass('upload')}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('upload')}
+              disabled={isReadOnly}
+              className={`${tabClass('upload')} ${isReadOnly ? 'opacity-40 cursor-not-allowed' : ''}`}
+            >
               <Upload className="w-3.5 h-3.5" /> 2. Import Text/File
             </button>
             <button type="button" onClick={() => setActiveTab('preview')} className={tabClass('preview')}>
@@ -172,25 +349,76 @@ function Studio({ type, currentDept, sem, scheme, storageKey }) {
             </button>
           </div>
 
-          <button
-            type="button"
-            onClick={handleReset}
-            title="Clear & Reset"
-            className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
-          >
-            <RotateCcw className="w-4 h-4" />
-          </button>
+          {!isReadOnly ? (
+            <>
+              <button
+                type="button"
+                onClick={handleReset}
+                title="Clear & Reset"
+                className="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+              >
+                <RotateCcw className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSaveToBackend(false)}
+                disabled={saving}
+                title="Save draft to portal"
+                className="px-3.5 py-2 rounded-2xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all"
+              >
+                <Save className="w-3.5 h-3.5 text-slate-500" />
+                <span>{saving ? 'Saving...' : 'Save Draft'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleSaveToBackend(true)}
+                disabled={saving}
+                title="Submit formatted syllabus to department HOD"
+                className="px-3.5 py-2 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-md transition-all cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Submit to HOD</span>
+              </button>
+            </>
+          ) : (
+            <div className="px-3.5 py-2 rounded-2xl bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 border border-slate-200">
+              <Eye className="w-3.5 h-3.5 text-slate-500" />
+              <span>Read-Only {authorInfo ? `• Author: ${authorInfo}` : ''}</span>
+            </div>
+          )}
 
           <button
             type="button"
             onClick={handlePrint}
-            className="px-4 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 shadow-md transition-all"
+            title="Export official SDMCET PDF. In Chrome/Edge print dialog, uncheck 'Headers and footers' under More settings for a 100% clean official document."
+            className="px-4 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-2 shadow-md transition-all cursor-pointer"
           >
             <Printer className="w-4 h-4 text-orange-400" />
-            <span>Print / Export PDF</span>
+            <span>Print PDF</span>
           </button>
         </div>
       </div>
+
+      {isReadOnly && (
+        <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            Viewing official syllabus copy authored by <strong>{authorInfo || 'respective faculty'}</strong>. Only the respective authoring faculty can edit and submit changes.
+          </span>
+        </div>
+      )}
+
+      {submissionStatus === 'revision_requested' && (
+        <div className="p-4 bg-rose-50 border border-rose-200 text-rose-900 rounded-2xl text-xs flex items-start gap-2.5 shadow-sm no-print">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <div className="font-bold">HOD Requested Revisions:</div>
+            <div className="text-rose-700">{hodRemarks || 'Please update the syllabus details and resubmit.'}</div>
+          </div>
+        </div>
+      )}
 
       {feedback && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
@@ -288,16 +516,166 @@ function Studio({ type, currentDept, sem, scheme, storageKey }) {
               Edit tab.
             </span>
           </div>
-          <SyllabusDocument course={course} footerLeft={footerLeft} editable onCourseChange={setCourse} />
+
+          {/* Typography & Layout Formatting Toolbar */}
+          <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-2xl p-4 shadow-sm no-print">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 mb-3">
+              <div className="flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-orange-600" />
+                <span className="text-xs font-bold text-slate-800">Preview Typography & Layout Controls</span>
+                <span className="text-[10px] font-semibold bg-orange-100 text-orange-800 px-2 py-0.5 rounded-full">
+                  BoS Default Applied
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormatting(BOS_DEFAULT_FORMATTING)}
+                className="text-[11px] font-semibold text-slate-500 hover:text-orange-600 flex items-center gap-1 transition-colors"
+                title="Reset to SDMCET BoS Standards"
+              >
+                <RotateCcw className="w-3 h-3" />
+                Reset to BoS Default
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {/* 1. Font Style */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1 flex items-center gap-1">
+                  <Type className="w-3 h-3 text-slate-400" /> Font Style
+                </label>
+                <select
+                  value={formatting.fontFamily}
+                  onChange={(e) => setFormatting((prev) => ({ ...prev, fontFamily: e.target.value }))}
+                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                >
+                  <option value='Arial, "Arial MT", sans-serif'>Arial (BoS Standard)</option>
+                  <option value='"Arial MT", Arial, sans-serif'>Arial MT</option>
+                  <option value='Calibri, Candara, Segoe, sans-serif'>Calibri</option>
+                  <option value='"Times New Roman", Times, serif'>Times New Roman</option>
+                  <option value='Georgia, serif'>Georgia</option>
+                </select>
+              </div>
+
+              {/* 2. Font Size */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Font Size
+                </label>
+                <select
+                  value={formatting.fontSize}
+                  onChange={(e) => setFormatting((prev) => ({ ...prev, fontSize: e.target.value }))}
+                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                >
+                  <option value="11pt">11pt (Compact)</option>
+                  <option value="12pt">12pt (Small)</option>
+                  <option value="13pt">13pt (Official BoS Standard)</option>
+                  <option value="14pt">14pt (Medium)</option>
+                  <option value="15pt">15pt (Large)</option>
+                  <option value="16pt">16pt (Extra Large)</option>
+                  <option value="11px">11px</option>
+                  <option value="12px">12px</option>
+                  <option value="13px">13px</option>
+                  <option value="14px">14px</option>
+                  <option value="16px">16px</option>
+                </select>
+              </div>
+
+              {/* 3. Bold Option */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1 flex items-center gap-1">
+                  <Bold className="w-3 h-3 text-slate-400" /> Bold
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const sel = window.getSelection();
+                    if (sel && sel.toString().trim().length > 0) {
+                      document.execCommand('bold', false, null);
+                    } else {
+                      setFormatting((prev) => ({ ...prev, isBold: !prev.isBold }));
+                    }
+                  }}
+                  title="Toggle Bold for document (or highlight text and click to bold selection)"
+                  className={`w-full py-1.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                    formatting.isBold
+                      ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <Bold className="w-3.5 h-3.5" />
+                  <span>{formatting.isBold ? 'Bold: ON' : 'Bold: OFF'}</span>
+                </button>
+              </div>
+
+              {/* 4. Alignment */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Alignment
+                </label>
+                <div className="flex items-center gap-1 bg-slate-50 p-1 border border-slate-200 rounded-xl">
+                  {[
+                    { key: 'justify', icon: AlignJustify, label: 'Justified (BoS)' },
+                    { key: 'left', icon: AlignLeft, label: 'Left' },
+                    { key: 'center', icon: AlignCenter, label: 'Center' },
+                    { key: 'right', icon: AlignRight, label: 'Right' },
+                  ].map(({ key, icon: Icon, label }) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setFormatting((prev) => ({ ...prev, alignment: key }))}
+                      title={label}
+                      className={`flex-1 py-1 flex justify-center items-center rounded-lg transition-all ${
+                        formatting.alignment === key
+                          ? 'bg-orange-600 text-white shadow-xs font-bold'
+                          : 'text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 5. Line Spacing */}
+              <div>
+                <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                  Line Spacing
+                </label>
+                <select
+                  value={formatting.lineSpacing}
+                  onChange={(e) => setFormatting((prev) => ({ ...prev, lineSpacing: e.target.value }))}
+                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5 font-medium text-slate-700 focus:outline-none focus:ring-1 focus:ring-orange-500"
+                >
+                  <option value="1.0">1.0 (Single)</option>
+                  <option value="1.15">1.15 (Official BoS Standard)</option>
+                  <option value="1.25">1.25</option>
+                  <option value="1.5">1.5 (1.5 lines)</option>
+                  <option value="2.0">2.0 (Double)</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <SyllabusDocument
+            course={course}
+            footerLeft={footerLeft}
+            editable={!isReadOnly}
+            onCourseChange={setCourse}
+            formatting={formatting}
+            isLastCourse={true}
+          />
         </div>
       )}
     </div>
   );
 }
 
-// Route: /syllabus/:category/:deptId/:sem/:schemeId  (opened after choosing a scheme)
+// Route: /syllabus/:category/:deptId/:sem/:schemeId/:courseId  (opened for a course or new course)
 export default function SyllabusStudio() {
-  const { category, deptId, sem, schemeId } = useParams();
+  const { category, deptId, sem, schemeId, courseId } = useParams();
+  const [searchParams] = useSearchParams();
+  const readOnlyMode = searchParams.get('mode') === 'view';
   const { user } = useAuth();
 
   const type = category === 'pg' ? 'pg' : 'ug';
@@ -311,16 +689,19 @@ export default function SyllabusStudio() {
     return <NotFound message={`Semester must be between 1 and ${SEMESTER_COUNT[type]}.`} />;
   }
 
-  const storageKey = `syllabus-draft:${user?.id || 'anon'}:${type}:${deptId}:${semNum}:${schemeId}`;
+  const effectiveCourseId = courseId || 'default';
+  const storageKey = `syllabus-draft:${user?.id || 'anon'}:${type}:${deptId}:${semNum}:${schemeId}:${effectiveCourseId}`;
 
   // key remounts the studio (and its draft) whenever the selection changes
   return (
     <Studio
-      key={storageKey}
+      key={`${storageKey}:${effectiveCourseId}`}
       type={type}
       currentDept={currentDept}
       sem={semNum}
       scheme={scheme}
+      courseId={effectiveCourseId}
+      readOnlyMode={readOnlyMode}
       storageKey={storageKey}
     />
   );

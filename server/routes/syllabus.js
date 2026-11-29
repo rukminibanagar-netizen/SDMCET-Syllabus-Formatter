@@ -3,7 +3,6 @@ const SyllabusSubmission = require('../models/SyllabusSubmission');
 const DepartmentBook = require('../models/DepartmentBook');
 const User = require('../models/User');
 const { requireAuth, requireHOD, requireAdmin } = require('../middleware/auth');
-const { assembleBookPdf, assembleYearPdf, extractCoursePdf } = require('../utils/pdfAssembler');
 const { doDepartmentsMatch } = require('../utils/deptHelper');
 
 const router = express.Router();
@@ -615,95 +614,6 @@ router.get('/published', requireAuth, async (req, res) => {
     res.json(book || null);
   } catch (err) {
     res.status(500).json({ message: 'Error fetching published syllabus.' });
-  }
-});
-
-// -------------------------------------------------------------
-// OFFICIAL VECTOR PDF EXPORT ENDPOINTS (Archive Master Reference)
-// -------------------------------------------------------------
-
-// GET & POST /api/syllabus/export-book-pdf - Download exact BoS Vector PDF for semester (Requires Auth)
-const handleExportBookPdf = async (req, res) => {
-  try {
-    const sem = req.query.semester || req.body?.semester || 5;
-    const dept = req.query.department || req.body?.department || 'cse';
-    const deptStr = String(dept).toLowerCase().trim();
-
-    if (deptStr !== 'cse') {
-      return res.status(400).json({
-        message: `Archived master PDF slicing is only available for CSE AY 2026-27. For department "${dept}", please use the Print / Save as PDF button in the Merged Syllabus Book view, which formats the official curriculum directly from the live database.`,
-      });
-    }
-
-    let codes = req.query.courseCodes
-      ? req.query.courseCodes.split(',').map((c) => c.trim()).filter(Boolean)
-      : (req.body?.selectedCodes || null);
-
-    const isInline = req.query.view === 'inline';
-    const pdfBuffer = await assembleBookPdf(sem, codes);
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader(
-      'Content-Disposition',
-      `${isInline ? 'inline' : 'attachment'}; filename="SDMCET_${String(dept).toUpperCase()}_Semester_${sem}_Official_Syllabus_Book.pdf"`
-    );
-    res.send(pdfBuffer);
-  } catch (err) {
-    console.error('Error assembling PDF book:', err);
-    res.status(500).json({ message: err.message || 'Error generating official PDF book.' });
-  }
-};
-
-router.get('/export-book-pdf', requireAuth, handleExportBookPdf);
-router.post('/export-book-pdf', requireAuth, handleExportBookPdf);
-
-// GET & POST /api/syllabus/export-year-pdf - Download exact BoS Vector PDF for an entire year (Requires Auth)
-const handleExportYearPdf = async (req, res) => {
-  try {
-    const year = req.query.year || req.body?.year || 3;
-    const dept = req.query.department || req.body?.department || 'cse';
-    const deptStr = String(dept).toLowerCase().trim();
-
-    if (deptStr !== 'cse') {
-      return res.status(400).json({
-        message: `Archived master PDF slicing is only available for CSE AY 2026-27. For department "${dept}", please use the Print / Save as PDF button in the Merged Syllabus Book view, which formats the official curriculum directly from the live database.`,
-      });
-    }
-
-    let codes = req.query.courseCodes
-      ? req.query.courseCodes.split(',').map((c) => c.trim()).filter(Boolean)
-      : (req.body?.selectedCodes || null);
-
-    const isInline = req.query.view === 'inline';
-    const pdfBuffer = await assembleYearPdf(year, codes);
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader(
-      'Content-Disposition',
-      `${isInline ? 'inline' : 'attachment'}; filename="SDMCET_${String(dept).toUpperCase()}_Year_${year}_Official_Syllabus_Book.pdf"`
-    );
-    res.send(pdfBuffer);
-  } catch (err) {
-    console.error('Error assembling Year PDF book:', err);
-    res.status(500).json({ message: err.message || 'Error generating official Year PDF book.' });
-  }
-};
-
-router.get('/export-year-pdf', requireAuth, handleExportYearPdf);
-router.post('/export-year-pdf', requireAuth, handleExportYearPdf);
-
-// GET /api/syllabus/export-course-pdf/:courseCode - Download exact vector PDF for a single course (Requires Auth)
-router.get('/export-course-pdf/:courseCode', requireAuth, async (req, res) => {
-  try {
-    const { courseCode } = req.params;
-    const pdfBuffer = await extractCoursePdf(courseCode);
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader(
-      'Content-Disposition',
-      `attachment; filename="${courseCode.toUpperCase()}_Official_Syllabus.pdf"`
-    );
-    res.send(pdfBuffer);
-  } catch (err) {
-    console.error('Error extracting course PDF:', err);
-    res.status(500).json({ message: err.message || 'Error generating course PDF. Please use the Print PDF option in Syllabus Studio.' });
   }
 });
 

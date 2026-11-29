@@ -188,33 +188,6 @@ export default function MergedSyllabusBook({
   );
   const totalMarks = courses.length * 100;
 
-  const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
-  const authParam = token ? `&token=${encodeURIComponent(token)}` : '';
-
-  const handleDownloadPdf = async (e, url, filename) => {
-    if (e && e.preventDefault) e.preventDefault();
-    try {
-      const res = await fetch(url, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.message || `Download failed (${res.status})`);
-      }
-      const blob = await res.blob();
-      const blobUrl = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
-    } catch (err) {
-      alert(err.message || 'Failed to download PDF.');
-    }
-  };
-
   const handlePrintBook = () => {
     const prevTitle = document.title;
     document.title = '';
@@ -253,45 +226,6 @@ export default function MergedSyllabusBook({
             <Printer className="w-4 h-4 text-white" />
             <span>Print / Save Book as PDF</span>
           </button>
-
-          {/* Archived Master PDF Slice options shown ONLY for CSE where file exists */}
-          {isCse && (
-            <>
-              <a
-                href={`${API_URL}/syllabus/export-year-pdf?year=${currentYear}&department=cse&courseCodes=${courses.map((c) => c.code || c.courseCode).filter(Boolean).join(',')}${authParam}`}
-                onClick={(e) =>
-                  handleDownloadPdf(
-                    e,
-                    `${API_URL}/syllabus/export-year-pdf?year=${currentYear}&department=cse&courseCodes=${courses.map((c) => c.code || c.courseCode).filter(Boolean).join(',')}${authParam}`,
-                    `SDMCET_CSE_Year_${currentYear}_Official_Syllabus.pdf`
-                  )
-                }
-                download={`SDMCET_CSE_Year_${currentYear}_Official_Syllabus.pdf`}
-                className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Download archived static CSE AY 2026-27 master scan"
-              >
-                <Download className="w-3.5 h-3.5 text-slate-500" />
-                <span>CSE Year {currentYear} Master PDF</span>
-              </a>
-
-              <a
-                href={`${API_URL}/syllabus/export-book-pdf?semester=${semNum}&department=cse&courseCodes=${courses.map((c) => c.code || c.courseCode).filter(Boolean).join(',')}${authParam}`}
-                onClick={(e) =>
-                  handleDownloadPdf(
-                    e,
-                    `${API_URL}/syllabus/export-book-pdf?semester=${semNum}&department=cse&courseCodes=${courses.map((c) => c.code || c.courseCode).filter(Boolean).join(',')}${authParam}`,
-                    `SDMCET_CSE_Semester_${semNum}_Official_Syllabus.pdf`
-                  )
-                }
-                download={`SDMCET_CSE_Semester_${semNum}_Official_Syllabus.pdf`}
-                className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl border border-slate-200 flex items-center gap-1.5 transition-all cursor-pointer"
-                title="Download archived static CSE AY 2026-27 master scan"
-              >
-                <Download className="w-3.5 h-3.5 text-slate-500" />
-                <span>CSE Sem {semNum} Master PDF</span>
-              </a>
-            </>
-          )}
         </div>
       </div>
 
