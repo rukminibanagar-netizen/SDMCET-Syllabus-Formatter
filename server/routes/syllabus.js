@@ -491,6 +491,18 @@ router.post('/hod/submit-to-admin/:bookId', requireAuth, requireHOD, async (req,
     const book = await DepartmentBook.findById(bookId);
     if (!book) return res.status(404).json({ message: 'Syllabus book not found.' });
 
+    // Strict department authorization: HOD can only submit books for their own department
+    const isAuthorized =
+      req.user.role === 'admin' ||
+      doDepartmentsMatch(req.user.department, book.department) ||
+      doDepartmentsMatch(req.user.department, book.departmentName);
+
+    if (!isAuthorized) {
+      return res.status(403).json({
+        message: `Permission denied: As HOD of ${req.user.department}, you can only submit syllabus books for your own department.`,
+      });
+    }
+
     book.status = 'submitted_to_admin';
     book.submittedToAdminAt = new Date();
     book.adminRemarks = '';
