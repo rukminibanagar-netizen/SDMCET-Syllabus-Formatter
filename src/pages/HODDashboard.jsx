@@ -129,6 +129,37 @@ export default function HODDashboard() {
   const [pendingFaculty, setPendingFaculty] = useState([]);
   const [approvedFaculty, setApprovedFaculty] = useState([]);
   const [facultyActionLoadingId, setFacultyActionLoadingId] = useState(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+
+  // Direct PDF download helper using user auth session
+  const handleDownloadPdf = async (e, url, filename) => {
+    if (e && e.preventDefault) e.preventDefault();
+    setDownloadingPdf(true);
+    setError('');
+    setMessage('');
+    try {
+      const res = await fetch(url, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.message || `Download failed (${res.status})`);
+      }
+      const blob = await res.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 1000);
+    } catch (err) {
+      setError(err.message || 'Failed to download PDF.');
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   // Pre-content state
   const [preContent, setPreContent] = useState({
@@ -588,15 +619,20 @@ export default function HODDashboard() {
             <div className="flex flex-wrap items-center gap-2">
               {/* PDF OPTION 1: Year-Wise PDF (Combine both semesters of the selected year into one PDF) */}
               <a
-                href={`${API_URL}/syllabus/export-year-pdf?year=${selectedYear}&department=${myDept.id}&courseCodes=${selectedCourseCodes.join(',')}`}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={`${API_URL}/syllabus/export-year-pdf?year=${selectedYear}&department=${myDept.id}&courseCodes=${selectedCourseCodes.join(',')}${token ? `&token=${encodeURIComponent(token)}` : ''}`}
+                onClick={(e) =>
+                  handleDownloadPdf(
+                    e,
+                    `${API_URL}/syllabus/export-year-pdf?year=${selectedYear}&department=${myDept.id}&courseCodes=${selectedCourseCodes.join(',')}${token ? `&token=${encodeURIComponent(token)}` : ''}`,
+                    `SDMCET_${myDept.code}_Year_${selectedYear}_Official_Syllabus.pdf`
+                  )
+                }
                 download={`SDMCET_${myDept.code}_Year_${selectedYear}_Official_Syllabus.pdf`}
                 className="px-4 py-2 bg-gradient-to-r from-orange-600 to-amber-600 hover:from-orange-700 hover:to-amber-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow transition-all cursor-pointer"
                 title={`Year-Wise PDF: Combine Semesters ${semsForYear.join(' & ')} into one PDF`}
               >
-                <Download className="w-4 h-4 text-white" />
-                <span>Download Year-Wise PDF (Year {selectedYear})</span>
+                <Download className={`w-4 h-4 text-white ${downloadingPdf ? 'animate-bounce' : ''}`} />
+                <span>{downloadingPdf ? 'Downloading PDF...' : `Download Year-Wise PDF (Year ${selectedYear})`}</span>
               </a>
 
               {approvedCount > 0 && (
@@ -650,9 +686,14 @@ export default function HODDashboard() {
                   {/* PDF OPTION 2: Semester-Wise PDF (Generate a separate PDF for the selected semester) */}
                   <div className="flex items-center gap-2">
                     <a
-                      href={`${API_URL}/syllabus/export-book-pdf?semester=${semNum}&department=${myDept.id}&courseCodes=${semSelectedCodes.join(',')}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      href={`${API_URL}/syllabus/export-book-pdf?semester=${semNum}&department=${myDept.id}&courseCodes=${semSelectedCodes.join(',')}${token ? `&token=${encodeURIComponent(token)}` : ''}`}
+                      onClick={(e) =>
+                        handleDownloadPdf(
+                          e,
+                          `${API_URL}/syllabus/export-book-pdf?semester=${semNum}&department=${myDept.id}&courseCodes=${semSelectedCodes.join(',')}${token ? `&token=${encodeURIComponent(token)}` : ''}`,
+                          `SDMCET_${myDept.code}_Sem_${semNum}_Official_Syllabus.pdf`
+                        )
+                      }
                       download={`SDMCET_${myDept.code}_Sem_${semNum}_Official_Syllabus.pdf`}
                       className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow transition-all cursor-pointer"
                       title={`Semester-Wise PDF: Generate a separate PDF for Semester ${semNum}`}
@@ -747,9 +788,14 @@ export default function HODDashboard() {
                               </td>
                               <td className="p-4 text-right space-x-2">
                                 <a
-                                  href={`${API_URL}/syllabus/export-course-pdf/${sub.courseCode}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
+                                  href={`${API_URL}/syllabus/export-course-pdf/${sub.courseCode}?${token ? `token=${encodeURIComponent(token)}` : ''}`}
+                                  onClick={(e) =>
+                                    handleDownloadPdf(
+                                      e,
+                                      `${API_URL}/syllabus/export-course-pdf/${sub.courseCode}?${token ? `token=${encodeURIComponent(token)}` : ''}`,
+                                      `${sub.courseCode}_Official_Syllabus.pdf`
+                                    )
+                                  }
                                   download={`${sub.courseCode}_Official_Syllabus.pdf`}
                                   className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
                                   title="Download Official Course Vector PDF"
