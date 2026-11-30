@@ -77,8 +77,8 @@ body {
   .sdmcet-page {
     box-sizing: border-box !important;
     width: 210mm !important;
-    height: 296mm !important;
-    max-height: 296mm !important;
+    height: 295mm !important;
+    max-height: 295mm !important;
     padding: 12mm !important;
     margin: 0 !important;
     border: none !important;
@@ -97,4 +97,22 @@ body {
   }
   thead { display: table-header-group; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  *:has(.sdmcet-page) {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
 }
