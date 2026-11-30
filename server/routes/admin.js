@@ -21,6 +21,40 @@ router.get('/approved', async (req, res) => {
   res.json(users);
 });
 
+// PATCH /api/admin/users/:id/role - Update user role between faculty and hod (MUST precede /:id/:action)
+router.patch('/users/:id/role', async (req, res) => {
+  const { id } = req.params;
+  const { role } = req.body;
+  if (!['faculty', 'hod'].includes(role)) {
+    return res.status(400).json({ message: 'Role must be either faculty or hod.' });
+  }
+
+  const user = await User.findById(id);
+  if (!user) return res.status(404).json({ message: 'User not found.' });
+
+  // If promoting to HOD, ensure department doesn't already have an approved HOD
+  if (role === 'hod') {
+    const approvedHods = await User.find({
+      _id: { $ne: user._id },
+      role: 'hod',
+      status: 'approved',
+    });
+    const existingHod = approvedHods.find((h) => doDepartmentsMatch(h.department, user.department));
+    if (existingHod) {
+      return res.status(400).json({
+        message: `Cannot promote to HOD: Department "${user.department}" already has an active HOD (${existingHod.name} - ${existingHod.email}).`,
+      });
+    }
+  }
+
+  user.role = role;
+  await user.save();
+
+  const userObj = user.toObject();
+  delete userObj.password;
+  res.json({ user: userObj, message: `Role updated to ${role}.` });
+});
+
 // PATCH /api/admin/users/:id/approve  or  /reject
 router.patch('/users/:id/:action', async (req, res) => {
   const { id, action } = req.params;
@@ -68,25 +102,6 @@ router.patch('/users/:id/:action', async (req, res) => {
     user: userObj,
     message: 'Account approved successfully.',
   });
-});
-
-// PATCH /api/admin/users/:id/role - Update user role between faculty and hod
-router.patch('/users/:id/role', async (req, res) => {
-  const { id } = req.params;
-  const { role } = req.body;
-  if (!['faculty', 'hod'].includes(role)) {
-    return res.status(400).json({ message: 'Role must be either faculty or hod.' });
-  }
-
-  const user = await User.findById(id);
-  if (!user) return res.status(404).json({ message: 'User not found.' });
-
-  user.role = role;
-  await user.save();
-
-  const userObj = user.toObject();
-  delete userObj.password;
-  res.json({ user: userObj, message: `Role updated to ${role}.` });
 });
 
 module.exports = router;
