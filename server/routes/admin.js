@@ -1,20 +1,21 @@
 const express = require('express');
 const User = require('../models/User');
 const { requireAuth, requireAdmin } = require('../middleware/auth');
-const { sendApprovalEmail } = require('../utils/mailer');
+const { doDepartmentsMatch } = require('../utils/deptHelper');
 
 const router = express.Router();
 router.use(requireAuth, requireAdmin);
 
-// GET /api/admin/pending - List all pending registration requests
+// GET /api/admin/pending - List all pending HOD registration requests (Faculty requests are handled by HODs)
 router.get('/pending', async (req, res) => {
-  const users = await User.find({ status: 'pending' }).select('-password').sort({ createdAt: -1 });
+  const users = await User.find({ role: 'hod', status: 'pending' }).select('-password').sort({ createdAt: -1 });
   res.json(users);
 });
 
-// GET /api/admin/approved - List all approved faculty accounts
+// GET /api/admin/approved - List approved HOD accounts (or all staff if ?all=true)
 router.get('/approved', async (req, res) => {
-  const users = await User.find({ role: 'faculty', status: 'approved' })
+  const roleFilter = req.query.all === 'true' ? { $in: ['faculty', 'hod'] } : 'hod';
+  const users = await User.find({ role: roleFilter, status: 'approved' })
     .select('-password')
     .sort({ approvedAt: -1, updatedAt: -1 });
   res.json(users);
@@ -40,77 +41,52 @@ router.patch('/users/:id/:action', async (req, res) => {
   }
 
   // Action is approve:
-  // 1. Mark account as approved first (guaranteeing approval succeeds)
+  // Enforce: Each department must have only ONE HOD account
+  if (user.role === 'hod') {
+    const approvedHods = await User.find({
+      _id: { $ne: user._id },
+      role: 'hod',
+      status: 'approved',
+    });
+    const existingHod = approvedHods.find((h) => doDepartmentsMatch(h.department, user.department));
+    if (existingHod) {
+      return res.status(400).json({
+        message: `Approval failed: Department "${user.department}" already has an active HOD (${existingHod.name} - ${existingHod.email}). Each department must have only ONE HOD account.`,
+      });
+    }
+  }
+
+  // Mark account as approved
   user.status = 'approved';
   user.approvedAt = new Date();
   await user.save();
 
-  // 2. Attempt email notification
-  let emailSent = false;
-  let emailErrorMsg = '';
-  try {
-    await sendApprovalEmail(user);
-    user.emailDeliveryStatus = 'sent';
-    user.emailDeliveryError = '';
-    emailSent = true;
-  } catch (err) {
-    console.error(`Approval email delivery failed for ${user.email}:`, err.message);
-    user.emailDeliveryStatus = 'failed';
-    user.emailDeliveryError = err.message || 'Email delivery failed.';
-    emailErrorMsg = user.emailDeliveryError;
-  }
-
-  await user.save();
-
   const userObj = user.toObject();
   delete userObj.password;
 
   res.json({
     user: userObj,
-    emailDelivered: emailSent,
-    emailError: emailErrorMsg,
-    message: emailSent
-      ? 'Account approved and notification email delivered successfully.'
-      : 'Account approved successfully. Email delivery failed (user can still log in).',
+    message: 'Account approved successfully.',
   });
 });
 
-// POST /api/admin/users/:id/resend-email - Resend approval email
-router.post('/users/:id/resend-email', async (req, res) => {
+// PATCH /api/admin/users/:id/role - Update user role between faculty and hod
+router.patch('/users/:id/role', async (req, res) => {
   const { id } = req.params;
+  const { role } = req.body;
+  if (!['faculty', 'hod'].includes(role)) {
+    return res.status(400).json({ message: 'Role must be either faculty or hod.' });
+  }
+
   const user = await User.findById(id);
   if (!user) return res.status(404).json({ message: 'User not found.' });
 
-  if (user.status !== 'approved') {
-    return res.status(400).json({ message: 'Cannot send approval email for non-approved account.' });
-  }
-
-  let emailSent = false;
-  let errorMsg = '';
-  try {
-    await sendApprovalEmail(user);
-    user.emailDeliveryStatus = 'sent';
-    user.emailDeliveryError = '';
-    emailSent = true;
-  } catch (err) {
-    console.error(`Resend approval email failed for ${user.email}:`, err.message);
-    user.emailDeliveryStatus = 'failed';
-    user.emailDeliveryError = err.message || 'Failed to deliver email.';
-    errorMsg = user.emailDeliveryError;
-  }
-
+  user.role = role;
   await user.save();
 
   const userObj = user.toObject();
   delete userObj.password;
-
-  res.json({
-    success: emailSent,
-    user: userObj,
-    message: emailSent
-      ? `Approval notification email sent successfully to ${user.email}.`
-      : `Email delivery failed: ${errorMsg}`,
-  });
+  res.json({ user: userObj, message: `Role updated to ${role}.` });
 });
 
 module.exports = router;
