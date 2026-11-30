@@ -408,43 +408,73 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
       });
     }
 
-    // 1. Fetch courses approved by HOD for this department + semester
+    const isYearWise = semester === 'all' || semester === 0 || semester === '0' || Array.isArray(req.body.semesters);
+    const yrNum = Number(year) || 1;
+    const semsForYear = yrNum === 1 ? [1, 2] : yrNum === 2 ? [3, 4] : yrNum === 4 ? [7, 8] : [5, 6];
+    const targetSemesters = Array.isArray(req.body.semesters) && req.body.semesters.length > 0
+      ? req.body.semesters.map(Number)
+      : isYearWise
+        ? semsForYear
+        : [Number(semester)];
+
+    // 1. Fetch courses approved by HOD for this department + semester(s)
     const filter = {
       $or: [
         { department: new RegExp(`^${department}$`, 'i') },
         { departmentName: new RegExp(department, 'i') },
       ],
-      semester: Number(semester),
       status: 'approved_by_hod',
     };
     if (Array.isArray(req.body.selectedCodes) && req.body.selectedCodes.length > 0) {
       filter.courseCode = { $in: req.body.selectedCodes };
     }
+    if (isYearWise) {
+      filter.semester = { $in: targetSemesters };
+    } else {
+      filter.semester = Number(semester);
+    }
 
-    const approvedCourses = await SyllabusSubmission.find(filter).sort({ courseCode: 1 });
+    const approvedCourses = await SyllabusSubmission.find(filter).sort({ semester: 1, courseCode: 1 });
 
     if (!approvedCourses || approvedCourses.length === 0) {
       return res.status(400).json({
-        message: 'No approved course syllabi found for this semester. Please approve faculty submissions first.',
+        message: 'No approved course syllabi found for the selected semester(s). Please approve faculty submissions first.',
       });
     }
 
     const courseIds = approvedCourses.map((c) => c._id);
-    const mergedData = approvedCourses.map((c) => c.syllabusData);
+    const mergedData = approvedCourses.map((c) => ({
+      ...c.syllabusData,
+      semester: c.semester,
+      courseCode: c.courseCode,
+      code: c.courseCode,
+      courseTitle: c.courseTitle,
+      title: c.courseTitle,
+    }));
 
     // 2. Check for existing DepartmentBook
-    let book = await DepartmentBook.findOne({
+    const bookLookup = {
       department,
-      semester: Number(semester),
       schemeId: schemeId || '',
-    });
+    };
+    if (isYearWise) {
+      bookLookup.year = yrNum;
+      bookLookup.semester = 0;
+    } else {
+      bookLookup.semester = Number(semester);
+    }
+
+    let book = await DepartmentBook.findOne(bookLookup);
 
     if (book) {
       book.category = category;
       book.departmentName = departmentName || book.departmentName;
       book.scheme = scheme || book.scheme;
       book.academicYear = academicYear;
-      book.year = year;
+      book.year = yrNum;
+      book.semester = isYearWise ? 0 : Number(semester);
+      book.semesters = targetSemesters;
+      book.isYearWise = isYearWise;
       book.hodId = req.user._id;
       book.hodName = req.user.name;
       book.preContent = { ...book.preContent, ...preContent };
@@ -460,8 +490,10 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
         scheme,
         schemeId: schemeId || '',
         academicYear,
-        year,
-        semester: Number(semester),
+        year: yrNum,
+        semester: isYearWise ? 0 : Number(semester),
+        semesters: targetSemesters,
+        isYearWise,
         hodId: req.user._id,
         hodName: req.user.name,
         preContent,
@@ -520,7 +552,7 @@ router.post('/hod/submit-to-admin/:bookId', requireAuth, requireHOD, async (req,
 // GET /api/syllabus/hod/department-book - Fetch current book for HOD
 router.get('/hod/department-book', requireAuth, requireHOD, async (req, res) => {
   try {
-    const { department, semester, schemeId } = req.query;
+    const { department, semester, schemeId, year } = req.query;
     const filter = {};
     if (department) {
       filter.$or = [
@@ -528,10 +560,32 @@ router.get('/hod/department-book', requireAuth, requireHOD, async (req, res) => 
         { departmentName: new RegExp(department, 'i') },
       ];
     }
-    if (semester) filter.semester = Number(semester);
     if (schemeId) filter.schemeId = schemeId;
 
-    const book = await DepartmentBook.findOne(filter).populate('courseSubmissions');
+    let book = null;
+    if (semester === 'all' || semester === '0' || Number(semester) === 0) {
+      const yr = Number(year) || 3;
+      book = await DepartmentBook.findOne({
+        ...filter,
+        year: yr,
+        semester: 0,
+      }).populate('courseSubmissions');
+
+      if (!book) {
+        const primarySem = yr === 1 ? 1 : yr === 2 ? 3 : yr === 4 ? 7 : 5;
+        book = await DepartmentBook.findOne({
+          ...filter,
+          semester: primarySem,
+        }).populate('courseSubmissions');
+      }
+    } else if (semester) {
+      book = await DepartmentBook.findOne({
+        ...filter,
+        semester: Number(semester),
+      }).populate('courseSubmissions');
+    } else {
+      book = await DepartmentBook.findOne(filter).populate('courseSubmissions');
+    }
 
     res.json(book || null);
   } catch (err) {

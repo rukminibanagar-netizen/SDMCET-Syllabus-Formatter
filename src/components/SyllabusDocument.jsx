@@ -223,6 +223,10 @@ export function formatSemester(sem, course) {
 // (Matching exact layout from user Image 1 top snippet & PDF)
 // ---------------------------------------------------------------------------
 export function formatBoSFooterLeft(footerLeft, course) {
+  if (footerLeft && /Year.*:\s*\d{4}/i.test(footerLeft)) {
+    return footerLeft;
+  }
+
   let semNum = 5;
   const code = course?.code || '';
   const codeSemMatch = code.match(/22[A-Z0-9]{3,5}([1-8])\d{2}/i);
@@ -257,9 +261,12 @@ export function formatBoSFooterLeft(footerLeft, course) {
   const isPg = code.startsWith('22P') || String(footerLeft || '').toLowerCase().includes('pg') || String(footerLeft || '').toLowerCase().includes('m.tech');
   const degree = isPg ? 'M. Tech.' : 'B. E.';
 
-  let ay = '2026-27';
-  if (course?.schemeId && /20\d{2}/.test(course.schemeId)) {
-    const yr = parseInt(course.schemeId.match(/20\d{2}/)[0], 10);
+  const now = new Date();
+  const curYr = now.getFullYear();
+  const startYr = now.getMonth() >= 5 ? curYr : curYr - 1;
+  let ay = `${startYr}-${String(startYr + 1).slice(2)}`;
+  if (course?.academicYear && /20\d{2}/.test(course.academicYear)) {
+    const yr = parseInt(course.academicYear.match(/20\d{2}/)[0], 10);
     ay = `${yr}-${String(yr + 1).slice(2)}`;
   }
 

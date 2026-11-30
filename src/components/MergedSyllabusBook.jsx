@@ -16,22 +16,23 @@ function getYearRoman(sem) {
   return 'IV';
 }
 
-// Compute footer text matching official SDMCET syllabus: e.g. "III Year B. E. (CSE): 2026-27"
-function computeFooterText(book, myDept) {
-  const sem = book?.semester || 5;
-  const yearRoman = getYearRoman(sem);
+// Academic year based on current date/year: e.g. in 2026 -> "2026-27"
+export function getCurrentAcademicYear() {
+  const now = new Date();
+  const yr = now.getFullYear();
+  const startYr = now.getMonth() >= 5 ? yr : yr - 1;
+  return `${startYr}-${String(startYr + 1).slice(2)}`;
+}
+
+// Compute footer text matching official SDMCET syllabus: e.g. "III Year B. E. (ECE): 2026-27"
+function computeFooterText(book, myDept, selectedYear) {
+  const currentYear = selectedYear || book?.year || Math.ceil((book?.semester || 5) / 2) || 3;
+  const yearRoman = ROMAN_SEMS[currentYear] || 'III';
   const category = book?.category || 'ug';
   const degree = category === 'pg' ? 'M. Tech.' : 'B. E.';
   const deptCode = myDept?.code || book?.department?.toUpperCase() || 'CSE';
+  const ay = getCurrentAcademicYear();
 
-  let ay = '2026-27';
-  if (book?.schemeId && /20\d{2}/.test(book.schemeId)) {
-    const yr = parseInt(book.schemeId.match(/20\d{2}/)[0], 10);
-    ay = `${yr}-${String(yr + 1).slice(2)}`;
-  } else if (book?.academicYear && /20\d{2}/.test(book.academicYear)) {
-    const yr = parseInt(book.academicYear.match(/20\d{2}/)[0], 10);
-    ay = `${yr}-${String(yr + 1).slice(2)}`;
-  }
   return `${yearRoman} Year ${degree} (${deptCode}): ${ay}`;
 }
 
@@ -120,18 +121,43 @@ export default function MergedSyllabusBook({
   myDept,
   preContent = {},
   selectedYear,
+  selectedSem,
 }) {
   if (!book) return null;
 
-  // Render all courses sorted by course code as the single source of truth from database
+  // Render all courses sorted by semester then course code as the single source of truth from database
   const courses = (book.mergedSyllabusData || [])
     .slice()
-    .sort((a, b) => (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || ''));
+    .sort((a, b) => Number(a.semester || 5) - Number(b.semester || 5) || (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || ''));
 
-  const footerText = computeFooterText(book, myDept);
   const semNum = book.semester || 5;
-  const currentYear = selectedYear || Math.ceil(semNum / 2) || 3;
-  const semRoman = ROMAN_SEMS[semNum] || String(semNum);
+  const currentYear = selectedYear || book.year || Math.ceil(semNum / 2) || 3;
+  const footerText = computeFooterText(book, myDept, currentYear);
+  const currentAy = getCurrentAcademicYear();
+
+  // Determine semesters to display on Cover Page, Certificate, Scheme Table, etc.
+  const semsForYear = currentYear === 1 ? [1, 2] : currentYear === 2 ? [3, 4] : currentYear === 4 ? [7, 8] : [5, 6];
+  const distinctCourseSems = Array.from(
+    new Set(
+      courses
+        .map((c) => Number(c.semester))
+        .filter((n) => !isNaN(n) && n > 0)
+    )
+  ).sort((a, b) => a - b);
+
+  let targetSems = [];
+  if (selectedSem && selectedSem !== 'all') {
+    targetSems = [Number(selectedSem)];
+  } else if (distinctCourseSems.length > 0) {
+    targetSems = distinctCourseSems;
+  } else if (Array.isArray(book?.semesters) && book.semesters.length > 0) {
+    targetSems = book.semesters;
+  } else {
+    targetSems = semsForYear;
+  }
+
+  const semRoman = targetSems.map((s) => ROMAN_SEMS[s] || String(s)).join(' & ');
+  const semNumText = targetSems.join(' & ');
   const degree = (book.category === 'pg' ? 'M. Tech.' : 'B. E.');
   const programType = book.category === 'pg' ? 'PG' : 'UG';
   const deptName = myDept?.name || book.departmentName || 'Computer Science & Engineering';
@@ -211,7 +237,7 @@ export default function MergedSyllabusBook({
           <h3 className="no-print text-base font-extrabold text-slate-900 flex items-center gap-2">
             <span>Official Merged Syllabus Book</span>
             <span className="no-print text-xs px-2.5 py-0.5 bg-orange-100 text-orange-700 font-bold rounded-md">
-              Semester {semNum} • {courses.length} Courses
+              {targetSems.length > 1 ? 'Semesters ' : 'Semester '}{semNumText} • {courses.length} Courses
             </span>
           </h3>
           <p className="no-print text-xs text-slate-500 mt-0.5">
@@ -248,7 +274,7 @@ export default function MergedSyllabusBook({
               Academic Program - {programType}
             </div>
             <div className="bos-h2 text-slate-800">
-              Syllabus 2026-27
+              Syllabus {currentAy}
             </div>
             <div className="bos-h1 text-slate-900 uppercase tracking-tight pt-1">
               {semRoman} Semester {degree}
@@ -314,7 +340,7 @@ export default function MergedSyllabusBook({
                 <strong className="font-bold">{semRoman} Semester</strong> of{' '}
                 <strong className="font-bold">{programType}</strong> program in{' '}
                 <strong className="font-bold">{deptName}</strong> is recommended by the Board of Studies of{' '}
-                <strong className="font-bold">{deptName}</strong> Department and approved by the Academic Council, SDM College of Engineering & Technology, Dharwad. This scheme and syllabus will be in force from the academic year <strong className="font-bold">2026-27</strong> till further revision.
+                <strong className="font-bold">{deptName}</strong> Department and approved by the Academic Council, SDM College of Engineering & Technology, Dharwad. This scheme and syllabus will be in force from the academic year <strong className="font-bold">{currentAy}</strong> till further revision.
               </p>
             </div>
           </div>
@@ -606,7 +632,7 @@ export default function MergedSyllabusBook({
                 {semRoman} Semester
               </div>
               <div className="bos-small font-semibold text-slate-700">
-                Scheme of Teaching and Examinations 2026 – 27
+                Scheme of Teaching and Examinations {currentAy}
               </div>
             </div>
 

@@ -131,11 +131,23 @@ export default function HODDashboard() {
   const [facultyActionLoadingId, setFacultyActionLoadingId] = useState(null);
 
   // Generate Year-Wise PDF for ANY department: prepares Tab 3 with full year curriculum
-  const handleYearPdfAction = (e, yr) => {
+  const handleYearPdfAction = async (e, yr) => {
     if (e && e.preventDefault) e.preventDefault();
     setError('');
     setSelectedYear(yr);
     setSelectedSem('all');
+
+    const semsForYr = YEAR_SEMESTER_MAP[yr] || [yr * 2 - 1, yr * 2];
+    const yrApprovedSubs = submissions.filter(
+      (s) => semsForYr.includes(Number(s.semester)) && s.status === 'approved_by_hod'
+    );
+    const yrCodes = yrApprovedSubs.map((s) => s.courseCode);
+    if (yrCodes.length > 0) {
+      setSelectedCourseCodes((prev) => Array.from(new Set([...prev, ...yrCodes])));
+    }
+
+    await handleMergeBook('all', yr, yrCodes);
+
     setActiveTab('merged');
     setMessage(`Consolidated Year ${yr} Syllabus Book prepared for ${myDept.name}. Click "Print / Save Book as PDF" below to generate your official PDF.`);
     setTimeout(() => {
@@ -144,12 +156,21 @@ export default function HODDashboard() {
   };
 
   // Generate Semester-Wise PDF for ANY department: prepares Tab 3 with that semester's curriculum
-  const handleSemPdfAction = (e, semNum) => {
+  const handleSemPdfAction = async (e, semNum) => {
     if (e && e.preventDefault) e.preventDefault();
     setError('');
-    setSelectedSem(String(semNum));
+    const sNum = String(semNum);
+    setSelectedSem(sNum);
     const mappedYr = SEMESTER_YEAR_MAP[Number(semNum)];
     if (mappedYr) setSelectedYear(mappedYr);
+
+    const semApprovedSubs = submissions.filter(
+      (s) => Number(s.semester) === Number(semNum) && s.status === 'approved_by_hod'
+    );
+    const semCodes = semApprovedSubs.map((s) => s.courseCode);
+
+    await handleMergeBook(sNum, mappedYr || selectedYear, semCodes);
+
     setActiveTab('merged');
     setMessage(`Semester ${semNum} Syllabus Book prepared for ${myDept.name}. Click "Print / Save Book as PDF" below to generate your official PDF.`);
     setTimeout(() => {
@@ -199,14 +220,14 @@ export default function HODDashboard() {
     setError('');
     try {
       const authHeader = { Authorization: `Bearer ${token}` };
-      const primarySem = selectedSem === 'all' ? (YEAR_SEMESTER_MAP[selectedYear]?.[0] || 5) : Number(selectedSem);
+      const bookSemQuery = selectedSem === 'all' ? 'all' : Number(selectedSem);
       const [subsRes, bookRes, facReqRes, facAppRes] = await Promise.all([
         fetch(
           `${API_URL}/syllabus/hod/submissions?department=${myDept.id}&year=${selectedYear}&semester=${selectedSem}&schemeId=${selectedScheme}&category=${category}`,
           { headers: authHeader }
         ),
         fetch(
-          `${API_URL}/syllabus/hod/department-book?department=${myDept.id}&semester=${primarySem}&schemeId=${selectedScheme}&category=${category}`,
+          `${API_URL}/syllabus/hod/department-book?department=${myDept.id}&semester=${bookSemQuery}&year=${selectedYear}&schemeId=${selectedScheme}&category=${category}`,
           { headers: authHeader }
         ),
         fetch(`${API_URL}/syllabus/hod/faculty-requests`, { headers: authHeader }),
@@ -308,17 +329,62 @@ export default function HODDashboard() {
   };
 
   // Handle Merging
-  const handleMergeBook = async () => {
+  const handleMergeBook = async (semOverride = null, yrOverride = null, codesOverride = null) => {
+    const semToUse = semOverride !== null ? semOverride : selectedSem;
+    const yrToUse = yrOverride !== null ? yrOverride : selectedYear;
+    const isYearWise = semToUse === 'all';
+    const semsForYr = YEAR_SEMESTER_MAP[yrToUse] || [yrToUse * 2 - 1, yrToUse * 2];
+
+    let codesToMerge = codesOverride || selectedCourseCodes;
+    if (!codesToMerge || codesToMerge.length === 0) {
+      const relevantSubs = submissions.filter((s) => {
+        if (s.status !== 'approved_by_hod') return false;
+        return isYearWise ? semsForYr.includes(Number(s.semester)) : Number(s.semester) === Number(semToUse);
+      });
+      codesToMerge = relevantSubs.map((s) => s.courseCode);
+    }
+
+    const approvedSubsToMerge = submissions
+      .filter((s) => s.status === 'approved_by_hod' && codesToMerge.includes(s.courseCode))
+      .filter((s) => isYearWise ? semsForYr.includes(Number(s.semester)) : Number(s.semester) === Number(semToUse))
+      .sort((a, b) => Number(a.semester) - Number(b.semester) || (a.courseCode || '').localeCompare(b.courseCode || ''));
+
+    const immediateMergedData = approvedSubsToMerge.map((s) => ({
+      ...s.syllabusData,
+      semester: s.semester,
+      courseCode: s.courseCode,
+      code: s.courseCode,
+      courseTitle: s.courseTitle,
+      title: s.courseTitle,
+    }));
+
+    const localBook = {
+      ...(currentBook || {}),
+      category,
+      department: myDept.id,
+      departmentName: myDept.name,
+      schemeId: selectedScheme,
+      year: yrToUse,
+      semester: isYearWise ? 0 : Number(semToUse),
+      semesters: isYearWise ? semsForYr : [Number(semToUse)],
+      preContent,
+      mergedSyllabusData: immediateMergedData,
+    };
+
+    if (immediateMergedData.length > 0) {
+      setCurrentBook(localBook);
+    }
+
     if (!isMyDepartment) {
-      setError(`Permission denied: Only the ${myDept.name} HOD can compile this syllabus book.`);
+      setActiveTab('merged');
       return;
     }
+
     setMerging(true);
     setError('');
     setMessage('');
     try {
       const schemeObj = SCHEMES.find((s) => s.id === selectedScheme) || SCHEMES[0];
-      const primarySem = selectedSem === 'all' ? (YEAR_SEMESTER_MAP[selectedYear]?.[0] || 5) : Number(selectedSem);
       const res = await fetch(`${API_URL}/syllabus/hod/merge-book`, {
         method: 'POST',
         headers: {
@@ -331,10 +397,11 @@ export default function HODDashboard() {
           departmentName: myDept.name,
           scheme: schemeObj.label,
           schemeId: selectedScheme,
-          year: selectedYear,
-          semester: primarySem,
+          year: yrToUse,
+          semester: isYearWise ? 'all' : Number(semToUse),
+          semesters: isYearWise ? semsForYr : [Number(semToUse)],
           preContent,
-          selectedCodes: selectedCourseCodes,
+          selectedCodes: codesToMerge,
         })
       });
 
@@ -345,7 +412,12 @@ export default function HODDashboard() {
       setMessage(data.message);
       setActiveTab('merged');
     } catch (err) {
-      setError(err.message);
+      if (immediateMergedData.length > 0) {
+        setCurrentBook(localBook);
+        setActiveTab('merged');
+      } else {
+        setError(err.message);
+      }
     } finally {
       setMerging(false);
     }
@@ -1027,6 +1099,7 @@ export default function HODDashboard() {
               myDept={myDept}
               preContent={preContent}
               selectedYear={selectedYear}
+              selectedSem={selectedSem}
             />
           )}
         </div>
