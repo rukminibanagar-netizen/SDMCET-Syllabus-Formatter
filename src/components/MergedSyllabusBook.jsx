@@ -11,16 +11,16 @@ const ROMAN_NUMERALS_LIST = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', '
 // ============================================================================
 // Scheme of Teaching and Examinations: Height & Flow Constants (tunable)
 // ============================================================================
-export const SCHEME_USABLE_HEIGHT_MM = 232;          // Usable vertical body height in mm per A4 page
-export const SCHEME_HEADER_BLOCK_HEIGHT_MM = 32;     // Title block (4 lines) + 2-row table header on first page
+export const SCHEME_USABLE_HEIGHT_MM = 155;          // Usable vertical body height in mm per A4 landscape page
+export const SCHEME_HEADER_BLOCK_HEIGHT_MM = 30;     // Title block (4 lines) + 2-row table header on first page
 export const SCHEME_ROW_PADDING_MM = 3.0;            // Cell vertical padding + 1px border
 export const SCHEME_LINE_HEIGHT_MM = 3.8;            // Height per line of text in table cells
 export const SCHEME_GROUP_HEADER_HEIGHT_MM = 7.5;    // Full-width elective group title bar
 export const SCHEME_TOTAL_ROW_HEIGHT_MM = 7.0;       // Total summary row
-export const SCHEME_CHARS_PER_LINE_TITLE = 30;       // Chars per line in Course Title column (26% width)
+export const SCHEME_CHARS_PER_LINE_TITLE = 45;       // Chars per line in Course Title column (26% width landscape)
 export const SCHEME_NOTE_ROW_PADDING_MM = 3.5;       // Padding for each note box row
 export const SCHEME_NOTE_LINE_HEIGHT_MM = 3.6;       // Line height for note text (~0.6em)
-export const SCHEME_CHARS_PER_LINE_NOTE = 125;       // Chars per line across full-width note row
+export const SCHEME_CHARS_PER_LINE_NOTE = 180;       // Chars per line across full-width landscape note row
 export const SCHEME_SAFETY_MARGIN_MM = 4.0;          // Safety buffer to guarantee zero overflow
 
 // Scheme-only helper to classify courses
@@ -1106,7 +1106,7 @@ export default function MergedSyllabusBook({
                 Page {page.pageNum} — Scheme of Teaching and Examinations ({semRomanSingle} Semester{pages.length > 1 ? ` - Page ${pageIdx + 1}` : ''})
               </div>
               <div
-                className={`sdmcet-page sdmcet-doc-font ${isLastSchemePageInBook ? 'sdmcet-page-last' : ''}`}
+                className={`sdmcet-page sdmcet-doc-font scheme-landscape ${isLastSchemePageInBook ? 'sdmcet-page-last' : ''}`}
                 style={pageFont}
               >
                 {renderBookHeader()}

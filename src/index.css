@@ -115,6 +115,25 @@ body {
     filter: none !important;
     transform: none !important;
   }
+
+  @page scheme-landscape {
+    size: A4 landscape;
+    margin: 0;
+  }
+
+  .scheme-landscape,
+  .sdmcet-page.scheme-landscape {
+    page: scheme-landscape;
+    width: 297mm !important;
+    height: 209mm !important;
+    max-height: 209mm !important;
+  }
+}
+
+.scheme-landscape,
+.sdmcet-page.scheme-landscape {
+  width: 297mm;
+  height: 209mm;
 }
 
 /* Scheme of Teaching and Examinations styles */
