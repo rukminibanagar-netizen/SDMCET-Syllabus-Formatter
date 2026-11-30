@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { calculatePoPsoAverages } from '../services/syllabusParser';
+import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
 
 // ---------------------------------------------------------------------------
 // Format text to HTML with markdown bolding (**word**) and automatic subtopic bolding
@@ -380,12 +381,7 @@ export default function SyllabusDocument({
   pageNumber,
   editable = false,
   onCourseChange,
-  formatting = {
-    fontFamily: 'Arial, "Arial MT", sans-serif',
-    fontSize: '13pt',
-    alignment: 'justify',
-    lineSpacing: '1.15',
-  },
+  formatting = BOS_DEFAULT_FORMATTING,
   isLastCourse = false,
 }) {
   if (!course) return null;
@@ -405,10 +401,10 @@ export default function SyllabusDocument({
   const clos = editable ? course.clos || [] : (course.clos || []).filter(Boolean);
   const refs = editable ? course.references || [] : (course.references || []).filter(Boolean);
 
-  const activeFontSize = formatting?.fontSize || '13pt';
-  const activeFontFamily = formatting?.fontFamily || 'Arial, "Arial MT", sans-serif';
-  const activeAlignment = formatting?.alignment || 'justify';
-  const activeLineSpacing = formatting?.lineSpacing || '1.15';
+  const activeFontSize = formatting?.fontSize || BOS_DEFAULT_FORMATTING.fontSize;
+  const activeFontFamily = formatting?.fontFamily || BOS_DEFAULT_FORMATTING.fontFamily;
+  const activeAlignment = formatting?.alignment || BOS_DEFAULT_FORMATTING.alignment;
+  const activeLineSpacing = formatting?.lineSpacing || BOS_DEFAULT_FORMATTING.lineSpacing;
   const isBold = Boolean(formatting?.isBold);
 
   const bodyStyle = {
@@ -544,7 +540,7 @@ export default function SyllabusDocument({
 
   // Render Top Header: Full-width double rule with centered DOUBLE-OUTLINE capsule (exact Image 1 bottom / Attachment 2)
   const renderHeader = () => (
-    <div className="relative flex items-center justify-center my-2 mb-4 print:my-0 print:mb-2 shrink-0">
+    <div className="relative flex items-center justify-center my-2 mb-4 shrink-0">
       <div className="absolute inset-0 flex items-center pointer-events-none" aria-hidden="true">
         <div className="w-full border-t-[3px] border-double border-black" />
       </div>
@@ -769,7 +765,7 @@ export default function SyllabusDocument({
   );
 
   // Render Pre-requisites
-  const renderPrerequisites = (extraClass = 'mb-4 print:mb-2') => {
+  const renderPrerequisites = (extraClass = 'mb-4') => {
     if (!course.prerequisites && !course.suggestedPlatforms && !editable) return null;
     return (
       <div className={extraClass} style={bodyStyle}>
@@ -790,7 +786,7 @@ export default function SyllabusDocument({
   };
 
   // Render Suggested Platforms (Image 2)
-  const renderPlatforms = (extraClass = 'mb-4 print:mb-2') => {
+  const renderPlatforms = (extraClass = 'mb-4') => {
     if (!course.suggestedPlatforms && !editable) return null;
     return (
       <div className={extraClass} style={bodyStyle}>
@@ -812,7 +808,7 @@ export default function SyllabusDocument({
   const renderPracticalSessions = () => {
     if (!course.practicalList || course.practicalList.length === 0) return null;
     return (
-      <div className="mb-4 print:mb-2" style={bodyStyle}>
+      <div className="mb-4" style={bodyStyle}>
         <div className="font-bold mb-1">Conduction of Practical Sessions:</div>
         {course.practicalIntro && (
           <div className="mb-2 text-justify">
@@ -825,7 +821,7 @@ export default function SyllabusDocument({
             />
           </div>
         )}
-        <div className="space-y-1.5 print:space-y-1 pl-1">
+        <div className="space-y-1.5 pl-1">
           {course.practicalList.map((item, idx) => (
             <div key={idx} className="flex items-start text-justify">
               <span className="font-bold w-6 shrink-0">{idx + 1})</span>
@@ -852,9 +848,9 @@ export default function SyllabusDocument({
   const renderWebResources = () => {
     if (!course.webResources || course.webResources.length === 0) return null;
     return (
-      <div className="mt-4 mb-4 print:mt-2 print:mb-2" style={bodyStyle}>
-        <div className="font-bold mb-1.5 print:mb-1">Additional external web resources:</div>
-        <div className="space-y-1.5 print:space-y-1 pl-1">
+      <div className="mt-4 mb-4" style={bodyStyle}>
+        <div className="font-bold mb-1.5">Additional external web resources:</div>
+        <div className="space-y-1.5 pl-1">
           {course.webResources.map((res, idx) => (
             <div key={idx} className="flex items-start">
               <span className="font-bold w-6 shrink-0">{idx + 1})</span>
@@ -881,7 +877,7 @@ export default function SyllabusDocument({
   const renderConductionGuidelines = () => {
     if (!course.conductionList || course.conductionList.length === 0) return null;
     return (
-      <div className="mb-4 print:mb-2" style={bodyStyle}>
+      <div className="mb-4" style={bodyStyle}>
         <div className="font-bold mb-1">Guidelines for conduction:</div>
         {course.conductionIntro && (
           <div className="mb-1.5 text-justify">
@@ -894,7 +890,7 @@ export default function SyllabusDocument({
             />
           </div>
         )}
-        <div className="space-y-1.5 print:space-y-1">
+        <div className="space-y-1.5">
           {course.conductionList.map((g, idx) => (
             <div key={idx} className="text-justify leading-relaxed">
               <Ed
@@ -919,9 +915,9 @@ export default function SyllabusDocument({
   const renderGeneralInstructions = () => {
     if (!course.generalInstructions || course.generalInstructions.length === 0) return null;
     return (
-      <div className="mb-4 print:mb-2" style={bodyStyle}>
+      <div className="mb-4" style={bodyStyle}>
         <div className="font-bold mb-1.5">General Instructions to Students:</div>
-        <div className="space-y-1.5 print:space-y-1 pl-1">
+        <div className="space-y-1.5 pl-1">
           {course.generalInstructions.map((inst, idx) => (
             <div key={idx} className="flex items-start text-justify leading-relaxed">
               <span className="mr-2 font-bold select-none">•</span>
@@ -949,9 +945,9 @@ export default function SyllabusDocument({
   const renderEvaluationProcedures = () => {
     if (!course.evaluationProcedures || course.evaluationProcedures.length === 0) return null;
     return (
-      <div className="mb-4 print:mb-2" style={bodyStyle}>
+      <div className="mb-4" style={bodyStyle}>
         <div className="font-bold mb-1.5">Evaluation Procedures:</div>
-        <div className="space-y-1.5 print:space-y-1 text-justify leading-relaxed">
+        <div className="space-y-1.5 text-justify leading-relaxed">
           {course.evaluationProcedures.map((proc, idx) => (
             <div key={idx}>
               <Ed
@@ -1030,7 +1026,7 @@ export default function SyllabusDocument({
   const renderProjectNotes = () => {
     if (!course.projectNotes || course.projectNotes.length === 0) return null;
     return (
-      <div className="mb-4 print:mb-2" style={bodyStyle}>
+      <div className="mb-4" style={bodyStyle}>
         <div className="font-bold mb-1">Note:</div>
         <div className="space-y-1.5 text-justify leading-relaxed">
           {course.projectNotes.map((note, idx) => (
@@ -1057,9 +1053,9 @@ export default function SyllabusDocument({
   const renderNonUnitContents = () => {
     if (!course.nonUnitContents || course.nonUnitContents.length === 0) return null;
     return (
-      <div className="mb-4 print:mb-2" style={bodyStyle}>
+      <div className="mb-4" style={bodyStyle}>
         <div className="font-bold mb-1.5">Contents:</div>
-        <div className="space-y-2.5 print:space-y-1.5">
+        <div className="space-y-2.5">
           {course.nonUnitContents.map((item, idx) => (
             <div key={idx} className="flex items-start justify-between gap-4 text-justify leading-relaxed">
               <div className="flex-1">
@@ -1091,7 +1087,7 @@ export default function SyllabusDocument({
   const renderEvaluationScheme = () => {
     if (!course.evaluationScheme || hasCta) return null;
     return (
-      <div className="mb-4 print:mb-2" style={bodyStyle}>
+      <div className="mb-4" style={bodyStyle}>
         <div className="font-bold mb-1">Evaluation:</div>
         <div className="text-justify leading-relaxed">
           <Ed
@@ -1137,7 +1133,7 @@ export default function SyllabusDocument({
                   onCommit={(v) => setUnit(idx, 'content', v)}
                 />
               </div>
-              <div className="flex justify-end font-bold text-right mt-0.5 print:mt-0 text-black">
+              <div className="flex justify-end font-bold text-right mt-0.5 text-black">
                 <div>
                   <Ed
                     editable={editable}
@@ -1160,11 +1156,11 @@ export default function SyllabusDocument({
   const renderReferenceBooks = () => {
     if ((!refs || refs.length === 0) && !editable) return null;
     return (
-      <div className="mb-5 print:mb-3">
-        <div className="font-bold mb-2 print:mb-1">
+      <div className="mb-5">
+        <div className="font-bold mb-2">
           {isLabCourse ? 'Reference books:' : 'Reference Books:'}
         </div>
-        <div className="space-y-1.5 print:space-y-1" style={bodyStyle}>
+        <div className="space-y-1.5" style={bodyStyle}>
           {refs.map((ref, idx) => {
             const cleanRef = String(ref || '').replace(/^\s*\d+[\)\.]\s*/, '');
             return (
@@ -1194,7 +1190,7 @@ export default function SyllabusDocument({
   const renderCtaAssessment = () => {
     if (!hasCta && !course.evaluationScheme) return null;
     return (
-      <div className="mt-5 print:mt-3 space-y-3 print:space-y-1.5" style={bodyStyle}>
+      <div className="mt-5 space-y-3" style={bodyStyle}>
         <div className="font-bold">
           {isCta ? 'Suggested Assignments for CTA assessment:' : 'Assessment and Evaluation Pattern:'}
         </div>
@@ -1212,7 +1208,7 @@ export default function SyllabusDocument({
         )}
 
         {ctaList && ctaList.length > 0 && (
-          <div className="space-y-1.5 print:space-y-1 pl-4 print:pl-2">
+          <div className="space-y-1.5 pl-4">
             {ctaList.map((item, idx) => (
               <div key={idx} className="flex items-start">
                 <span className="font-normal w-7 shrink-0">{idx + 1})</span>
@@ -1231,7 +1227,7 @@ export default function SyllabusDocument({
         )}
 
         {ctaNotes && (
-          <div className="space-y-2.5 print:space-y-1.5 mt-2">
+          <div className="space-y-2.5 mt-2">
             {ctaNotes.split(/\n\s*\n/).map((para, pIdx) => (
               <p key={pIdx} className="leading-relaxed">
                 <Ed
@@ -1261,10 +1257,6 @@ export default function SyllabusDocument({
     );
   };
 
-  const baseFontSizeNum = parseFloat(activeFontSize) || 13;
-  // Scaled print font-size: e.g. 13pt on screen -> 10pt in print so Chromium outputs exact 13.3pt in PDF
-  const printFontSize = `${Math.round((baseFontSizeNum * 0.77) * 10) / 10}pt`;
-
   const pageContainerStyle = {
     fontFamily: activeFontFamily,
     fontSize: activeFontSize,
@@ -1272,11 +1264,10 @@ export default function SyllabusDocument({
     textAlign: activeAlignment,
     fontWeight: isBold ? 'bold' : 'normal',
     color: '#000000',
-    '--print-font-size': printFontSize,
   };
 
   return (
-    <div className="sdmcet-pages-container space-y-8 print:space-y-0">
+    <div className="sdmcet-pages-container space-y-8">
       {/* ----------------- PAGE 1: Course Overview & Outcomes (exact Attachment 2 Page 12) ----------------- */}
       <div className="no-print flex flex-wrap items-center justify-between text-xs text-slate-400 font-bold uppercase tracking-wider mb-2 gap-2">
         <span>Page 1 of {totalPages} — Course Overview & Outcomes</span>
@@ -1318,13 +1309,13 @@ export default function SyllabusDocument({
         </div>
       </div>
       <div
-        className="sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-8 sm:p-12 border border-slate-300 shadow-xl rounded-sm"
+        className="sdmcet-page sdmcet-doc-font"
         style={pageContainerStyle}
       >
         {renderHeader()}
         <div className="sdmcet-page-body flex-1">
           {/* Semester Header (exact Image 3 / Attachment 2) */}
-          <div className="text-center font-bold mb-2 print:mb-1" style={{ fontSize: '1em' }}>
+          <div className="text-center font-bold mb-2" style={{ fontSize: '1em' }}>
             <Ed
               editable={editable}
               value={formatSemester(course.semester, course)}
@@ -1392,9 +1383,9 @@ export default function SyllabusDocument({
 
           {/* Continuous flow: Pre-requisites & Platforms flow onto Page 1 if space is available (exact Image 1 / Page 15) */}
           {prereqOnPage1 && (
-            <div className="mt-3 print:mt-1.5">
-              {renderPrerequisites('mb-2 print:mb-0')}
-              {renderPlatforms('mb-2 print:mb-0')}
+            <div className="mt-3">
+              {renderPrerequisites('mb-2')}
+              {renderPlatforms('mb-2')}
             </div>
           )}
         </div>
@@ -1406,7 +1397,7 @@ export default function SyllabusDocument({
         Page 2 of {totalPages} — Pre-requisites & Contents
       </div>
       <div
-        className={`sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-8 sm:p-12 border border-slate-300 shadow-xl rounded-sm ${(!hasPage3 && isLastCourse) ? 'sdmcet-page-last' : ''}`}
+        className={`sdmcet-page sdmcet-doc-font ${(!hasPage3 && isLastCourse) ? 'sdmcet-page-last' : ''}`}
         style={{
           ...pageContainerStyle,
           ...((!hasPage3 && isLastCourse) ? { pageBreakAfter: 'avoid', breakAfter: 'avoid' } : {})
@@ -1456,7 +1447,7 @@ export default function SyllabusDocument({
             Page 3 of {totalPages} — Reference Books & Project / CTA Details
           </div>
           <div
-            className={`sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-8 sm:p-12 border border-slate-300 shadow-xl rounded-sm ${isLastCourse ? 'sdmcet-page-last' : ''}`}
+            className={`sdmcet-page sdmcet-doc-font ${isLastCourse ? 'sdmcet-page-last' : ''}`}
             style={{
               ...pageContainerStyle,
               ...(isLastCourse ? { pageBreakAfter: 'avoid', breakAfter: 'avoid' } : { pageBreakAfter: 'always', breakAfter: 'page' })

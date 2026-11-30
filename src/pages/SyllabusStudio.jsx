@@ -20,15 +20,7 @@ import {
   Type, Sliders, Bold, Download,
 } from 'lucide-react';
 import { API_URL } from '../api';
-
-// SDMCET BoS Standard Default Typography specifications (calculated from official BoS PDF)
-const BOS_DEFAULT_FORMATTING = {
-  fontFamily: 'Arial, "Arial MT", sans-serif',
-  fontSize: '13pt', // Exact 13pt Arial from reference PDF
-  alignment: 'justify',
-  lineSpacing: '1.15', // Exact 15pt / 13pt line ratio from reference PDF
-  isBold: false,
-};
+import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
 
 // Drafts are kept in this browser so a refresh does not lose work.
 const loadDraft = (key) => {

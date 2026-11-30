@@ -2,6 +2,7 @@ import React from 'react';
 import SyllabusDocument from './SyllabusDocument';
 import { Printer, Download } from 'lucide-react';
 import { API_URL } from '../api';
+import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
 
 // Roman numerals for semesters & years
 const ROMAN_SEMS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
@@ -136,6 +137,9 @@ export default function MergedSyllabusBook({
   const deptName = myDept?.name || book.departmentName || 'Computer Science & Engineering';
   const isCse = (book?.department || '').toLowerCase() === 'cse' || (myDept?.code || '').toLowerCase() === 'cse';
 
+  const F = BOS_DEFAULT_FORMATTING;
+  const pageFont = { fontFamily: F.fontFamily, fontSize: F.fontSize, lineHeight: F.lineSpacing };
+
   // Compute sequential start page for every course (front matter = 7 pages, courses start at Page 8)
   const courseStartPages = [];
   let nextStart = 8;
@@ -146,7 +150,7 @@ export default function MergedSyllabusBook({
 
   // Top header capsule component
   const renderBookHeader = () => (
-    <div className="relative flex items-center justify-center my-2 mb-4 print:my-0 print:mb-2 shrink-0">
+    <div className="relative flex items-center justify-center my-2 mb-4 shrink-0">
       <div className="absolute inset-0 flex items-center pointer-events-none" aria-hidden="true">
         <div className="w-full border-t-[3px] border-double border-black" />
       </div>
@@ -166,15 +170,15 @@ export default function MergedSyllabusBook({
     <div className="sdmcet-page-footer flex items-center mt-auto pt-3 w-full text-black shrink-0">
       <div className="w-8 border-t-[3px] border-double border-black shrink-0" />
       <div
-        className="bg-white px-6 py-0.5 border border-black rounded-full font-bold shrink-0 text-black leading-tight flex items-center justify-center"
-        style={{ fontSize: '0.82em', fontFamily: '"Century Gothic", Arial, sans-serif' }}
+        className="bg-white px-6 py-0.5 border border-black rounded-full font-bold shrink-0 text-black flex items-center justify-center"
+        style={{ fontSize: '0.82em', fontFamily: '"Century Gothic", Arial, sans-serif', lineHeight: 1 }}
       >
         {footerText}
       </div>
       <div className="flex-1 border-t-[3px] border-double border-black" />
       <div
-        className="pl-4 font-normal shrink-0 text-black leading-tight"
-        style={{ fontSize: '0.85em', fontFamily: 'Arial, sans-serif' }}
+        className="pl-4 font-normal shrink-0 text-black"
+        style={{ fontSize: '0.85em', fontFamily: 'Arial, sans-serif', lineHeight: 1 }}
       >
         {pgNum}
       </div>
@@ -200,28 +204,28 @@ export default function MergedSyllabusBook({
   };
 
   return (
-    <div className="space-y-8 print:space-y-0">
+    <div className="space-y-8">
       {/* Action Bar (hidden on print) */}
       <div className="no-print bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+        <div className="no-print">
+          <h3 className="no-print text-base font-extrabold text-slate-900 flex items-center gap-2">
             <span>Official Merged Syllabus Book</span>
-            <span className="text-xs px-2.5 py-0.5 bg-orange-100 text-orange-700 font-bold rounded-md">
+            <span className="no-print text-xs px-2.5 py-0.5 bg-orange-100 text-orange-700 font-bold rounded-md">
               Semester {semNum} • {courses.length} Courses
             </span>
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="no-print text-xs text-slate-500 mt-0.5">
             Complete formatted Board of Studies (BoS) curriculum matching official SDMCET book layout with continuous page numbering.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="no-print flex flex-wrap items-center gap-3">
           {/* Primary High-Fidelity Print & Save PDF (Single Source of Truth) */}
           <button
             type="button"
             onClick={handlePrintBook}
             title="Export official SDMCET A4 PDF directly from the database formatted preview."
-            className="px-5 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-bold rounded-xl shadow-md flex items-center gap-2 transition-all cursor-pointer"
+            className="no-print px-5 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white text-xs font-bold rounded-xl shadow-md flex items-center gap-2 transition-all cursor-pointer"
           >
             <Printer className="w-4 h-4 text-white" />
             <span>Print / Save Book as PDF</span>
@@ -235,21 +239,21 @@ export default function MergedSyllabusBook({
       <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
         Page 1 — Official Department Cover Page
       </div>
-      <div className="sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-8 sm:p-12 border border-slate-300 shadow-xl rounded-sm">
+      <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
         {renderBookHeader()}
         <div className="sdmcet-page-body flex-1 flex flex-col justify-between items-center text-center py-6">
           {/* Top Title Group */}
           <div className="space-y-2 mt-4">
-            <div className="text-lg font-bold tracking-wide">
+            <div className="bos-h2 tracking-wide">
               Academic Program - {programType}
             </div>
-            <div className="text-base font-bold text-slate-800">
+            <div className="bos-h2 text-slate-800">
               Syllabus 2026-27
             </div>
-            <div className="text-xl font-black text-slate-900 uppercase tracking-tight pt-1">
+            <div className="bos-h1 text-slate-900 uppercase tracking-tight pt-1">
               {semRoman} Semester {degree}
             </div>
-            <div className="text-lg font-extrabold text-orange-600 pt-1">
+            <div className="bos-h2 text-orange-600 pt-1">
               Department of {deptName}
             </div>
           </div>
@@ -265,15 +269,15 @@ export default function MergedSyllabusBook({
 
           {/* College Information & Footer Maroon Contact Box */}
           <div className="space-y-4 max-w-2xl">
-            <h2 className="text-base font-black text-slate-900 uppercase tracking-wide leading-snug">
+            <h2 className="bos-h2 text-slate-900 uppercase tracking-wide">
               Shri Dharmasthala Manjunatheshwara College of Engineering & Technology, Dharwad – 580 002
             </h2>
-            <p className="text-xs font-bold text-slate-700 tracking-wide">
+            <p className="bos-small font-bold text-slate-700 tracking-wide">
               (An Autonomous Institution approved by AICTE & Affiliated to VTU, Belagavi)
             </p>
 
             {/* Address Box */}
-            <div className="mt-6 border-2 border-slate-800 px-6 py-2.5 rounded-lg text-xs font-semibold text-slate-800 space-x-4 inline-block">
+            <div className="bos-small mt-6 border-2 border-slate-800 px-6 py-2.5 rounded-lg font-semibold text-slate-800 space-x-4 inline-block">
               <span>Ph: 0836-2447465</span>
               <span>•</span>
               <span>Fax: 0836-2464638</span>
@@ -291,21 +295,21 @@ export default function MergedSyllabusBook({
       <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
         Page 2 — BoS & Academic Council Approval Certificate
       </div>
-      <div className="sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-8 sm:p-12 border border-slate-300 shadow-xl rounded-sm">
+      <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
         {renderBookHeader()}
         <div className="sdmcet-page-body flex-1 flex flex-col justify-between py-6">
           <div className="space-y-6">
             <div className="text-center">
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="bos-h2 text-slate-900">
                 SDM College of Engineering & Technology, Dharwad
               </h3>
-              <p className="text-xs font-semibold text-slate-600 uppercase tracking-wider mt-1">
+              <p className="bos-small font-semibold text-slate-600 uppercase tracking-wider mt-1">
                 Department of {deptName}
               </p>
             </div>
 
             <div className="pt-12 px-6 sm:px-12">
-              <p className="text-justify text-sm sm:text-base leading-loose text-slate-900">
+              <p className="text-justify text-slate-900">
                 It is certified that the scheme and syllabus for{' '}
                 <strong className="font-bold">{semRoman} Semester</strong> of{' '}
                 <strong className="font-bold">{programType}</strong> program in{' '}
@@ -316,7 +320,7 @@ export default function MergedSyllabusBook({
           </div>
 
           {/* Signatures */}
-          <div className="flex justify-between items-end px-8 sm:px-16 pb-12 pt-24 font-bold text-sm text-slate-900">
+          <div className="flex justify-between items-end px-8 sm:px-16 pb-12 pt-24 font-bold text-slate-900">
             <div className="text-center">
               <div className="h-10"></div>
               <div className="border-t border-slate-900 pt-1.5 px-4">
@@ -340,15 +344,15 @@ export default function MergedSyllabusBook({
       <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
         Page 3 — College Vision, Mission, Quality Policy & Core Values
       </div>
-      <div className="sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-8 sm:p-12 border border-slate-300 shadow-xl rounded-sm">
+      <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
         {renderBookHeader()}
-        <div className="sdmcet-page-body flex-1 text-xs sm:text-sm space-y-4 py-2 leading-relaxed">
-          <div className="font-bold text-sm text-slate-900 mb-1">
+        <div className="sdmcet-page-body flex-1 space-y-4 py-2">
+          <div className="bos-h2 text-slate-900 mb-1">
             Department of {deptName}
           </div>
 
           <div>
-            <h4 className="font-bold text-sm text-slate-900 mb-1 underline">
+            <h4 className="bos-h2 text-slate-900 mb-1 underline">
               College Vision and Mission
             </h4>
           </div>
@@ -402,10 +406,10 @@ export default function MergedSyllabusBook({
       <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
         Page 4 — Department Vision, Mission & PEOs
       </div>
-      <div className="sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-8 sm:p-12 border border-slate-300 shadow-xl rounded-sm">
+      <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
         {renderBookHeader()}
-        <div className="sdmcet-page-body flex-1 text-xs sm:text-sm space-y-4 py-2 leading-relaxed">
-          <div className="font-bold text-sm text-slate-900 uppercase">
+        <div className="sdmcet-page-body flex-1 space-y-4 py-2">
+          <div className="bos-h2 text-slate-900 uppercase">
             DEPARTMENT OF {deptName.toUpperCase()}
           </div>
 
@@ -462,10 +466,10 @@ export default function MergedSyllabusBook({
       <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
         Page 5 — Programme Outcomes (POs 1 to 10)
       </div>
-      <div className="sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-8 sm:p-12 border border-slate-300 shadow-xl rounded-sm">
+      <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
         {renderBookHeader()}
-        <div className="sdmcet-page-body flex-1 text-xs sm:text-[13px] space-y-2 py-1 leading-normal">
-          <div className="font-bold text-sm text-slate-900 mb-1">
+        <div className="sdmcet-page-body flex-1 space-y-2 py-1">
+          <div className="bos-h2 text-slate-900 mb-1">
             PROGRAMME OUTCOMES (POs) and Programme Specific Outcomes (PSOs)
           </div>
           <div className="font-bold text-slate-900 mb-1">
@@ -514,9 +518,9 @@ export default function MergedSyllabusBook({
       <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
         Page 6 — POs 11-12, PSOs 13-15 & BoS Committee
       </div>
-      <div className="sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-8 sm:p-12 border border-slate-300 shadow-xl rounded-sm">
+      <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
         {renderBookHeader()}
-        <div className="sdmcet-page-body flex-1 text-xs sm:text-[13px] space-y-3 py-1 leading-normal">
+        <div className="sdmcet-page-body flex-1 space-y-3 py-1">
           <div className="space-y-2 text-justify text-slate-900">
             <p>
               <strong className="font-bold">11. Project management and finance:</strong> Demonstrate knowledge and understanding of the engineering and management principles and apply these to one's own work, as a member and leader in a team, to manage projects and in multidisciplinary environments.
@@ -587,28 +591,28 @@ export default function MergedSyllabusBook({
       <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
         Page 7 — Scheme of Teaching and Examinations
       </div>
-      <div className={`sdmcet-page bg-white sdmcet-doc-font text-black max-w-4xl mx-auto p-6 sm:p-10 border border-slate-300 shadow-xl rounded-sm ${courses.length === 0 ? 'sdmcet-page-last' : ''}`}>
+      <div className={`sdmcet-page sdmcet-doc-font ${courses.length === 0 ? 'sdmcet-page-last' : ''}`} style={pageFont}>
         {renderBookHeader()}
-        <div className="sdmcet-page-body flex-1 flex flex-col justify-between py-1 text-xs">
+        <div className="sdmcet-page-body flex-1 flex flex-col justify-between py-1">
           <div>
             <div className="text-center space-y-0.5 mb-3">
-              <div className="font-bold text-xs uppercase tracking-wide">
+              <div className="bos-h2 uppercase tracking-wide">
                 SDM COLLEGE OF ENGINEERING AND TECHNOLOGY, DHARWAD
               </div>
-              <div className="font-semibold text-xs">
+              <div className="font-semibold">
                 Department of {deptName}
               </div>
-              <div className="font-bold text-sm text-slate-900">
+              <div className="bos-h2 text-slate-900">
                 {semRoman} Semester
               </div>
-              <div className="text-[11px] font-semibold text-slate-700">
+              <div className="bos-small font-semibold text-slate-700">
                 Scheme of Teaching and Examinations 2026 – 27
               </div>
             </div>
 
             {/* Teaching Scheme Table */}
             <div className="overflow-x-auto mb-3">
-              <table className="w-full border-collapse border border-black text-[10px] leading-tight text-center">
+              <table className="w-full border-collapse border border-black text-[10px] text-center" style={{ lineHeight: 1.15 }}>
                 <thead className="bg-slate-100 font-bold text-black">
                   <tr>
                     <th rowSpan="2" className="border border-black p-1 w-6">Sl No</th>
@@ -673,7 +677,7 @@ export default function MergedSyllabusBook({
                       Total
                     </td>
                     <td className="border border-black p-1">{totalMarks}</td>
-                    <td className="border border-black p-1 font-black">{totalCredits}</td>
+                    <td className="border border-black p-1 font-bold">{totalCredits}</td>
                   </tr>
                 </tbody>
               </table>
@@ -681,7 +685,7 @@ export default function MergedSyllabusBook({
           </div>
 
           {/* Scheme Notes & Abbreviations */}
-          <div className="border-t border-slate-300 pt-2 text-[9.5px] leading-snug text-justify text-slate-800 space-y-1">
+          <div className="bos-small border-t border-slate-300 pt-2 text-justify text-slate-800 space-y-1">
             <p>
               <strong className="font-bold">HSMS:</strong> Humanity and management Science course, <strong className="font-bold">PCC:</strong> Professional Core Course, <strong className="font-bold">PCCL:</strong> Professional Core Course laboratory, <strong className="font-bold">AEC:</strong> Ability Enhancement course, <strong className="font-bold">MC:</strong> Mandatory Course, <strong className="font-bold">L:</strong> Lecture, <strong className="font-bold">T:</strong> Tutorial, <strong className="font-bold">P:</strong> Practical, <strong className="font-bold">CIE:</strong> Continuous Internal Evaluation, <strong className="font-bold">SEE:</strong> Semester End Evaluation. <strong className="font-bold">PEC:</strong> Program elective course, <strong className="font-bold">PROJ:</strong> Project. <strong className="font-bold">TD:</strong> Teaching department.
             </p>
@@ -699,7 +703,7 @@ export default function MergedSyllabusBook({
       {/* =========================================================================
           PAGES 8 ONWARDS: Full Official Syllabus Copy for Every Compiled Subject
           ========================================================================= */}
-      <div className="space-y-8 print:space-y-0">
+      <div className="space-y-8">
         {courses.map((course, idx) => {
           const norm = normalizeCourse(course, book, myDept);
           const startPg = courseStartPages[idx];
@@ -715,6 +719,7 @@ export default function MergedSyllabusBook({
                 footerLeft={footerText}
                 pageNumber={startPg}
                 editable={false}
+                formatting={F}
                 isLastCourse={isLast}
               />
             </div>

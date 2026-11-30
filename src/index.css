@@ -40,184 +40,38 @@ body {
   font-weight: 400;
 }
 
-/* Screen layout for multi-page syllabus preview (consistent A4 proportions) */
 .sdmcet-page {
   box-sizing: border-box;
+  width: 210mm;
+  height: 296mm;            /* 296 not 297 to avoid a blank extra page */
+  padding: 12mm;
+  margin: 0 auto 8mm;
+  background: #fff;
+  color: #000;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 16px rgba(0,0,0,.15);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  width: 100%;
-  max-width: 210mm;
-  min-height: 297mm;
+  overflow: hidden;
 }
+.sdmcet-pages-container, .sdmcet-book-container { overflow-x: auto; }
 
-/* Print / Export PDF: multi-page syllabus rendering matching official BoS format */
+.bos-h1 { font-size: 1.25em; font-weight: 700; }
+.bos-h2 { font-size: 1.1em; font-weight: 700; }
+.bos-small { font-size: 0.85em; }
+
 @media print {
-  @page {
-    size: A4;
-    margin: 12mm;
+  @page { size: A4; margin: 0; }
+  html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+  .no-print, header, nav, aside, button { display: none !important; }
+  #root, main, .app-shell, .sdmcet-pages-container, .sdmcet-book-container {
+    margin: 0 !important; padding: 0 !important; width: auto !important;
+    max-width: none !important; display: block !important; overflow: visible !important;
   }
-
-  html,
-  body {
-    background: #ffffff !important;
-    color: #000000 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 100% !important;
-    height: auto !important;
-    overflow: visible !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  /* Completely hide all UI navigation, headers, footers, buttons, and chrome */
-  .no-print,
-  header,
-  nav,
-  aside,
-  [role="navigation"],
-  button,
-  .no-print * {
-    display: none !important;
-  }
-
-  /* Reset outer application wrappers so zero padding/margin leaks into print pages */
-  #root,
-  .app-shell,
-  main,
-  .space-y-6,
-  .space-y-8,
-  .pb-20,
-  .sdmcet-pages-container,
-  .sdmcet-book-container {
-    margin: 0 !important;
-    padding: 0 !important;
-    border: none !important;
-    box-shadow: none !important;
-    background: transparent !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-height: 0 !important;
-    max-height: none !important;
-    height: auto !important;
-    display: block !important;
-  }
-
-  /* Exact A4 page box: 297mm - 24mm (margins) = 273mm printable height */
-  .sdmcet-page {
-    box-sizing: border-box !important;
-    border: none !important;
-    box-shadow: none !important;
-    border-radius: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    height: 273mm !important;
-    max-height: 273mm !important;
-    min-height: 273mm !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: space-between !important;
-    page-break-after: always !important;
-    break-after: page !important;
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-    overflow: hidden !important;
-    background: #ffffff !important;
-    color: #000000 !important;
-    font-size: var(--print-font-size, 10.5pt) !important;
-    line-height: 1.25 !important;
-  }
-
-  /* Suppress trailing page break on the final page to prevent blank pages */
-  .sdmcet-page:last-child,
-  .sdmcet-page.sdmcet-page-last,
-  .sdmcet-page-last {
-    page-break-after: auto !important;
-    break-after: auto !important;
-  }
-
-  /* Major sections or new courses start on a clean new page */
-  .sdmcet-page-break-before,
-  .sdmcet-course-start {
-    page-break-before: always !important;
-    break-before: page !important;
-  }
-
-  /* Page body flex container */
-  .sdmcet-page-body {
-    flex: 1 1 auto !important;
-    min-height: 0 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    justify-content: flex-start !important;
-    overflow: hidden !important;
-  }
-
-  /* Footer container anchored at the bottom */
-  .sdmcet-page-footer {
-    margin-top: auto !important;
-    flex-shrink: 0 !important;
-    width: 100% !important;
-    display: flex !important;
-    align-items: center !important;
-  }
-
-  /* Table rendering and page break protection */
-  thead {
-    display: table-header-group !important;
-  }
-
-  tfoot {
-    display: table-footer-group !important;
-  }
-
-  table {
-    border-collapse: collapse !important;
-    width: 100% !important;
-  }
-
-  tr,
-  td,
-  th {
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-  }
-
-  .sdmcet-page td,
-  .sdmcet-page th {
-    padding: 3px 5px !important;
-    line-height: 1.2 !important;
-  }
-
-  /* Protect discrete blocks from splitting across pages */
-  .sdmcet-block,
-  .sdmcet-unit-block,
-  .sdmcet-co-table,
-  .sdmcet-popso-table {
-    page-break-inside: avoid !important;
-    break-inside: avoid !important;
-  }
-
-  /* Preserve exact colors: cyan #00b0f0 banner, #c6d9f1 mapping cells, borders */
-  * {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
-  }
-
-  /* Reset editable hover/focus states in print */
-  .editable-field,
-  .editable-field:hover,
-  .editable-field:focus {
-    background: transparent !important;
-    box-shadow: none !important;
-    outline: none !important;
-  }
-
-  .editable-field:empty::before {
-    content: '' !important;
-  }
+  .sdmcet-page { margin: 0 !important; border: none !important; box-shadow: none !important;
+    break-after: page; break-inside: avoid; }
+  .sdmcet-page:last-child, .sdmcet-page-last { break-after: auto; }
+  thead { display: table-header-group; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
