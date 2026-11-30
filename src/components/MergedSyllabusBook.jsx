@@ -36,6 +36,16 @@ function computeFooterText(book, myDept, selectedYear) {
   return `${yearRoman} Year ${degree} (${deptCode}): ${ay}`;
 }
 
+// Helper to determine a course's semester reliably
+function getCourseSem(c) {
+  if (c?.semester) return Number(c.semester);
+  if (c?.syllabusData?.semester) return Number(c.syllabusData.semester);
+  const code = c?.code || c?.courseCode || '';
+  const m = code.match(/22[A-Z0-9]{3,5}([1-8])\d{2}/i);
+  if (m) return parseInt(m[1], 10);
+  return 5;
+}
+
 // Helper to calculate pages per course
 function getCoursePageCount(course) {
   const hasUnits = Boolean(course?.units && course.units.length > 0);
@@ -166,9 +176,10 @@ export default function MergedSyllabusBook({
   const F = BOS_DEFAULT_FORMATTING;
   const pageFont = { fontFamily: F.fontFamily, fontSize: F.fontSize, lineHeight: F.lineSpacing };
 
-  // Compute sequential start page for every course (front matter = 7 pages, courses start at Page 8)
+  // Compute sequential start page for every course (front matter = 6 pages + scheme pages for each semester)
+  const schemePageCount = targetSems.length || 1;
   const courseStartPages = [];
-  let nextStart = 8;
+  let nextStart = 7 + schemePageCount;
   courses.forEach((c) => {
     courseStartPages.push(nextStart);
     nextStart += getCoursePageCount(c);
@@ -210,13 +221,6 @@ export default function MergedSyllabusBook({
       </div>
     </div>
   );
-
-  // Calculate totals for Scheme table
-  const totalCredits = courses.reduce(
-    (sum, c) => sum + (Number(c.credits) || (c.courseCredits !== undefined ? Number(c.courseCredits) : 3)),
-    0
-  );
-  const totalMarks = courses.length * 100;
 
   const handlePrintBook = () => {
     const prevTitle = document.title;
@@ -612,119 +616,137 @@ export default function MergedSyllabusBook({
       </div>
 
       {/* =========================================================================
-          PAGE 7: Scheme of Teaching and Examinations Table (Page 7)
+          SCHEME OF TEACHING AND EXAMINATIONS (Separate page for each semester)
           ========================================================================= */}
-      <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
-        Page 7 — Scheme of Teaching and Examinations
-      </div>
-      <div className={`sdmcet-page sdmcet-doc-font ${courses.length === 0 ? 'sdmcet-page-last' : ''}`} style={pageFont}>
-        {renderBookHeader()}
-        <div className="sdmcet-page-body flex-1 flex flex-col justify-between py-1">
-          <div>
-            <div className="text-center space-y-0.5 mb-3">
-              <div className="bos-h2 uppercase tracking-wide">
-                SDM COLLEGE OF ENGINEERING AND TECHNOLOGY, DHARWAD
-              </div>
-              <div className="font-semibold">
-                Department of {deptName}
-              </div>
-              <div className="bos-h2 text-slate-900">
-                {semRoman} Semester
-              </div>
-              <div className="bos-small font-semibold text-slate-700">
-                Scheme of Teaching and Examinations {currentAy}
-              </div>
+      {targetSems.map((semVal, semIdx) => {
+        const pageNum = 7 + semIdx;
+        const semRomanSingle = ROMAN_SEMS[semVal] || String(semVal);
+        const semCourses = targetSems.length === 1
+          ? courses
+          : courses.filter((c) => getCourseSem(c) === Number(semVal));
+        const semTotalCredits = semCourses.reduce(
+          (sum, c) => sum + (Number(c.credits) || (c.courseCredits !== undefined ? Number(c.courseCredits) : 3)),
+          0
+        );
+        const semTotalMarks = semCourses.length * 100;
+        const isLastSchemePage = semIdx === targetSems.length - 1 && courses.length === 0;
+
+        return (
+          <React.Fragment key={`scheme-sem-${semVal}`}>
+            <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
+              Page {pageNum} — Scheme of Teaching and Examinations ({semRomanSingle} Semester)
             </div>
+            <div className={`sdmcet-page sdmcet-doc-font ${isLastSchemePage ? 'sdmcet-page-last' : ''}`} style={pageFont}>
+              {renderBookHeader()}
+              <div className="sdmcet-page-body flex-1 flex flex-col justify-between py-1">
+                <div>
+                  <div className="text-center space-y-0.5 mb-3">
+                    <div className="bos-h2 uppercase tracking-wide">
+                      SDM COLLEGE OF ENGINEERING AND TECHNOLOGY, DHARWAD
+                    </div>
+                    <div className="font-semibold">
+                      Department of {deptName}
+                    </div>
+                    <div className="bos-h2 text-slate-900">
+                      {semRomanSingle} Semester
+                    </div>
+                    <div className="bos-small font-semibold text-slate-700">
+                      Scheme of Teaching and Examinations {currentAy}
+                    </div>
+                  </div>
 
-            {/* Teaching Scheme Table */}
-            <div className="overflow-x-auto mb-3">
-              <table className="w-full border-collapse border border-black text-[10px] text-center" style={{ lineHeight: 1.15 }}>
-                <thead className="bg-slate-100 font-bold text-black">
-                  <tr>
-                    <th rowSpan="2" className="border border-black p-1 w-6">Sl No</th>
-                    <th rowSpan="2" className="border border-black p-1 w-12">Course</th>
-                    <th rowSpan="2" className="border border-black p-1 w-18 font-mono">Course Code</th>
-                    <th rowSpan="2" className="border border-black p-1 text-left">Course Title</th>
-                    <th rowSpan="2" className="border border-black p-1 w-12">Teaching Dept</th>
-                    <th colSpan="3" className="border border-black p-0.5">Teaching Hrs/Week</th>
-                    <th colSpan="4" className="border border-black p-0.5">Examination</th>
-                    <th rowSpan="2" className="border border-black p-1 w-8">Credits</th>
-                  </tr>
-                  <tr>
-                    <th className="border border-black p-0.5 w-5">L</th>
-                    <th className="border border-black p-0.5 w-5">T</th>
-                    <th className="border border-black p-0.5 w-5">P</th>
-                    <th className="border border-black p-0.5 w-12">Duration in Hrs</th>
-                    <th className="border border-black p-0.5 w-8">CIE Marks</th>
-                    <th className="border border-black p-0.5 w-8">SEE Marks</th>
-                    <th className="border border-black p-0.5 w-8">Total Marks</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {courses.length === 0 ? (
-                    <tr>
-                      <td colSpan="13" className="border border-black p-4 text-center text-slate-500 italic">
-                        No approved courses compiled for this semester scheme yet.
-                      </td>
-                    </tr>
-                  ) : (
-                    courses.map((course, idx) => {
-                      const ltp = parseLtp(course.ltp);
-                      const cType = getCourseTypeCategory(course);
-                      const cred = course.credits !== undefined ? course.credits : (course.courseCredits || 3);
-                      const isLab = cType === 'PCCL' || cType === 'PROJ';
-                      const duration = isLab ? '-' : '03';
-                      const cie = 50;
-                      const see = isLab ? 50 : 100;
-                      const tot = isLab ? 100 : 100;
-
-                      return (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          <td className="border border-black p-1 font-bold">{idx + 1}</td>
-                          <td className="border border-black p-1 font-bold">{cType}</td>
-                          <td className="border border-black p-1 font-mono font-bold">{course.code || course.courseCode}</td>
-                          <td className="border border-black p-1 text-left font-semibold">{course.title || course.courseTitle}</td>
-                          <td className="border border-black p-1 font-bold">{myDept?.code || 'CSE'}</td>
-                          <td className="border border-black p-1">{ltp.l}</td>
-                          <td className="border border-black p-1">{ltp.t}</td>
-                          <td className="border border-black p-1">{ltp.p}</td>
-                          <td className="border border-black p-1">{duration}</td>
-                          <td className="border border-black p-1">{cie}</td>
-                          <td className="border border-black p-1">{see}</td>
-                          <td className="border border-black p-1">{tot}</td>
-                          <td className="border border-black p-1 font-bold">{cred}</td>
+                  {/* Teaching Scheme Table with official BoS cyan header matching college PDF format */}
+                  <div className="overflow-x-auto mb-3">
+                    <table className="w-full border-collapse border border-black text-[10px] text-center" style={{ lineHeight: 1.15 }}>
+                      <thead className="bg-[#00b0f0] font-bold text-black">
+                        <tr>
+                          <th rowSpan="2" className="border border-black p-1 w-6">Sl No</th>
+                          <th rowSpan="2" className="border border-black p-1 w-12">Course</th>
+                          <th rowSpan="2" className="border border-black p-1 w-18 font-mono">Course Code</th>
+                          <th rowSpan="2" className="border border-black p-1 text-left">Course Title</th>
+                          <th rowSpan="2" className="border border-black p-1 w-12">Teaching Dept</th>
+                          <th colSpan="3" className="border border-black p-0.5">Teaching Hrs/Week</th>
+                          <th colSpan="4" className="border border-black p-0.5">Examination</th>
+                          <th rowSpan="2" className="border border-black p-1 w-8">Credits</th>
                         </tr>
-                      );
-                    })
-                  )}
-                  {/* Totals Row */}
-                  <tr className="bg-slate-100 font-bold border-t-2 border-black">
-                    <td colSpan="11" className="border border-black p-1 text-right pr-3 uppercase">
-                      Total
-                    </td>
-                    <td className="border border-black p-1">{totalMarks}</td>
-                    <td className="border border-black p-1 font-bold">{totalCredits}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
+                        <tr>
+                          <th className="border border-black p-0.5 w-5">L</th>
+                          <th className="border border-black p-0.5 w-5">T</th>
+                          <th className="border border-black p-0.5 w-5">P</th>
+                          <th className="border border-black p-0.5 w-12">Duration in Hrs</th>
+                          <th className="border border-black p-0.5 w-8">CIE Marks</th>
+                          <th className="border border-black p-0.5 w-8">SEE Marks</th>
+                          <th className="border border-black p-0.5 w-8">Total Marks</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {semCourses.length === 0 ? (
+                          <tr>
+                            <td colSpan="13" className="border border-black p-4 text-center text-slate-500 italic">
+                              No approved courses compiled for Semester {semVal} scheme yet.
+                            </td>
+                          </tr>
+                        ) : (
+                          semCourses.map((course, idx) => {
+                            const ltp = parseLtp(course.ltp);
+                            const cType = getCourseTypeCategory(course);
+                            const cred = course.credits !== undefined ? course.credits : (course.courseCredits || 3);
+                            const isLab = cType === 'PCCL' || cType === 'PROJ';
+                            const duration = isLab ? '-' : '03';
+                            const cie = 50;
+                            const see = isLab ? 50 : 100;
+                            const tot = isLab ? 100 : 100;
 
-          {/* Scheme Notes & Abbreviations */}
-          <div className="bos-small border-t border-slate-300 pt-2 text-justify text-slate-800 space-y-1">
-            <p>
-              <strong className="font-bold">HSMS:</strong> Humanity and management Science course, <strong className="font-bold">PCC:</strong> Professional Core Course, <strong className="font-bold">PCCL:</strong> Professional Core Course laboratory, <strong className="font-bold">AEC:</strong> Ability Enhancement course, <strong className="font-bold">MC:</strong> Mandatory Course, <strong className="font-bold">L:</strong> Lecture, <strong className="font-bold">T:</strong> Tutorial, <strong className="font-bold">P:</strong> Practical, <strong className="font-bold">CIE:</strong> Continuous Internal Evaluation, <strong className="font-bold">SEE:</strong> Semester End Evaluation. <strong className="font-bold">PEC:</strong> Program elective course, <strong className="font-bold">PROJ:</strong> Project. <strong className="font-bold">TD:</strong> Teaching department.
-            </p>
-            <p>
-              <strong className="font-bold">Professional Elective Courses (PEC):</strong> A professional elective course is intended to enhance the depth and breadth of educational experience in the curriculum. Multidisciplinary courses are added to supplement latest trends and technologies in engineering.
-            </p>
-            <p>
-              <strong className="font-bold">Evaluation Norms:</strong> Continuous Internal Evaluation (CIE) and Semester End Examination (SEE) are conducted adhering to autonomous regulations of SDMCET Dharwad approved by VTU, Belagavi.
-            </p>
-          </div>
-        </div>
-        {renderBookFooter(7)}
-      </div>
+                            return (
+                              <tr key={course.code || course.courseCode || idx} className="hover:bg-slate-50">
+                                <td className="border border-black p-1 font-bold">{idx + 1}</td>
+                                <td className="border border-black p-1 font-bold">{cType}</td>
+                                <td className="border border-black p-1 font-mono font-bold">{course.code || course.courseCode}</td>
+                                <td className="border border-black p-1 text-left font-semibold">{course.title || course.courseTitle}</td>
+                                <td className="border border-black p-1 font-bold">{myDept?.code || 'CSE'}</td>
+                                <td className="border border-black p-1">{ltp.l}</td>
+                                <td className="border border-black p-1">{ltp.t}</td>
+                                <td className="border border-black p-1">{ltp.p}</td>
+                                <td className="border border-black p-1">{duration}</td>
+                                <td className="border border-black p-1">{cie}</td>
+                                <td className="border border-black p-1">{see}</td>
+                                <td className="border border-black p-1">{tot}</td>
+                                <td className="border border-black p-1 font-bold">{cred}</td>
+                              </tr>
+                            );
+                          })
+                        )}
+                        {/* Totals Row */}
+                        <tr className="bg-slate-100 font-bold border-t-2 border-black">
+                          <td colSpan="11" className="border border-black p-1 text-right pr-3 uppercase">
+                            Total
+                          </td>
+                          <td className="border border-black p-1">{semTotalMarks}</td>
+                          <td className="border border-black p-1 font-bold">{semTotalCredits}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Scheme Notes & Abbreviations */}
+                <div className="bos-small border-t border-slate-300 pt-2 text-justify text-slate-800 space-y-1">
+                  <p>
+                    <strong className="font-bold">HSMS:</strong> Humanity and management Science course, <strong className="font-bold">PCC:</strong> Professional Core Course, <strong className="font-bold">PCCL:</strong> Professional Core Course laboratory, <strong className="font-bold">AEC:</strong> Ability Enhancement course, <strong className="font-bold">MC:</strong> Mandatory Course, <strong className="font-bold">L:</strong> Lecture, <strong className="font-bold">T:</strong> Tutorial, <strong className="font-bold">P:</strong> Practical, <strong className="font-bold">CIE:</strong> Continuous Internal Evaluation, <strong className="font-bold">SEE:</strong> Semester End Evaluation. <strong className="font-bold">PEC:</strong> Program elective course, <strong className="font-bold">PROJ:</strong> Project. <strong className="font-bold">TD:</strong> Teaching department.
+                  </p>
+                  <p>
+                    <strong className="font-bold">Professional Elective Courses (PEC):</strong> A professional elective course is intended to enhance the depth and breadth of educational experience in the curriculum. Multidisciplinary courses are added to supplement latest trends and technologies in engineering.
+                  </p>
+                  <p>
+                    <strong className="font-bold">Evaluation Norms:</strong> Continuous Internal Evaluation (CIE) and Semester End Examination (SEE) are conducted adhering to autonomous regulations of SDMCET Dharwad approved by VTU, Belagavi.
+                  </p>
+                </div>
+              </div>
+              {renderBookFooter(pageNum)}
+            </div>
+          </React.Fragment>
+        );
+      })}
 
       {/* =========================================================================
           PAGES 8 ONWARDS: Full Official Syllabus Copy for Every Compiled Subject
