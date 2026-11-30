@@ -116,3 +116,106 @@ body {
     transform: none !important;
   }
 }
+
+/* Scheme of Teaching and Examinations styles */
+.scheme-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background-color: #ffffff;
+  color: #000000;
+  font-size: 0.62em;
+}
+
+.scheme-th {
+  border: 1px solid #000000;
+  padding: 1px 3px;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: bold;
+  background-color: #ffffff;
+  color: #000000;
+  line-height: 1.15;
+}
+
+.scheme-td {
+  border: 1px solid #000000;
+  padding: 1px 3px;
+  vertical-align: middle;
+  background-color: #ffffff;
+  color: #000000;
+  line-height: 1.15;
+}
+
+.scheme-td-center {
+  text-align: center;
+}
+
+.scheme-td-left {
+  text-align: left;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+  hyphens: auto;
+}
+
+.scheme-group-header {
+  border: 1px solid #000000;
+  padding: 2px 4px;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: bold;
+  background-color: #ffffff;
+  color: #000000;
+  font-size: 1.05em;
+  line-height: 1.2;
+}
+
+.scheme-total-label {
+  border: 1px solid #000000;
+  padding: 1px 3px;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: bold;
+  background-color: #ffffff;
+  color: #000000;
+}
+
+.scheme-total-val {
+  border: 1px solid #000000;
+  padding: 1px 3px;
+  text-align: center;
+  vertical-align: middle;
+  font-weight: bold;
+  background-color: #ffffff;
+  color: #000000;
+}
+
+.scheme-title-block {
+  text-align: center;
+  margin-bottom: 6px;
+  color: #000000;
+}
+
+.scheme-title-line {
+  font-size: 0.7em;
+  font-weight: bold;
+  line-height: 1.25;
+  color: #000000;
+}
+
+.scheme-notes-box {
+  width: 100%;
+  border: 1px solid #000000;
+  border-collapse: collapse;
+  margin-top: 6px;
+  background-color: #ffffff;
+}
+
+.scheme-note-row {
+  border: 1px solid #000000;
+  padding: 2px 4px 2px 4mm;
+  font-size: 0.6em;
+  line-height: 1.25;
+  text-align: justify;
+  color: #000000;
+}

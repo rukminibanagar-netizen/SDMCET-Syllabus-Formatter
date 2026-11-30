@@ -6,6 +6,444 @@ import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
 
 // Roman numerals for semesters & years
 const ROMAN_SEMS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+const ROMAN_NUMERALS_LIST = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+// ============================================================================
+// Scheme of Teaching and Examinations: Height & Flow Constants (tunable)
+// ============================================================================
+export const SCHEME_USABLE_HEIGHT_MM = 232;          // Usable vertical body height in mm per A4 page
+export const SCHEME_HEADER_BLOCK_HEIGHT_MM = 32;     // Title block (4 lines) + 2-row table header on first page
+export const SCHEME_ROW_PADDING_MM = 3.0;            // Cell vertical padding + 1px border
+export const SCHEME_LINE_HEIGHT_MM = 3.8;            // Height per line of text in table cells
+export const SCHEME_GROUP_HEADER_HEIGHT_MM = 7.5;    // Full-width elective group title bar
+export const SCHEME_TOTAL_ROW_HEIGHT_MM = 7.0;       // Total summary row
+export const SCHEME_CHARS_PER_LINE_TITLE = 30;       // Chars per line in Course Title column (26% width)
+export const SCHEME_NOTE_ROW_PADDING_MM = 3.5;       // Padding for each note box row
+export const SCHEME_NOTE_LINE_HEIGHT_MM = 3.6;       // Line height for note text (~0.6em)
+export const SCHEME_CHARS_PER_LINE_NOTE = 125;       // Chars per line across full-width note row
+export const SCHEME_SAFETY_MARGIN_MM = 4.0;          // Safety buffer to guarantee zero overflow
+
+// Scheme-only helper to classify courses
+export function getSchemeKind(course) {
+  if (!course) return 'PCC';
+  const cred = course.credits !== undefined ? course.credits : course.courseCredits;
+  const isAudit =
+    cred === 0 ||
+    cred === '0' ||
+    String(cred).trim().toLowerCase() === 'audit' ||
+    Boolean(course.isAudit);
+  if (isAudit) return 'audit';
+
+  const code = (course.code || course.courseCode || '').trim();
+  const cType = getCourseTypeCategory(course);
+
+  if (cType === 'PEC' || /^\d{2}U[A-Z]{2}E\d{3}$/i.test(code)) {
+    return 'PEC';
+  }
+
+  if (cType === 'OEC' || /^\d{2}U[A-Z]{2}O\d{3}$/i.test(code)) {
+    return 'OEC';
+  }
+
+  return cType;
+}
+
+// Scheme-only helper to compute row values
+function computeSchemeRowValues(course, kind, deptFallback) {
+  const ltp = parseLtp(course.ltp);
+  const teachingDept = course.teachingDept || deptFallback || 'CSE';
+
+  if (kind === 'audit') {
+    return {
+      ltp,
+      teachingDept,
+      duration: course.duration !== undefined ? String(course.duration) : '-',
+      cie: course.cieMarks !== undefined ? course.cieMarks : 50,
+      see: course.seeMarks !== undefined ? course.seeMarks : '-',
+      total: course.totalMarks !== undefined ? Number(course.totalMarks) : 50,
+      creditsDisplay: 'Audit',
+      numericCredits: 0,
+    };
+  }
+
+  const rawCred = course.credits !== undefined ? course.credits : course.courseCredits;
+  const numCredits = Number(rawCred) || (rawCred === 0 ? 0 : 3);
+
+  if (kind === 'PROJ') {
+    return {
+      ltp,
+      teachingDept,
+      duration: course.duration !== undefined ? String(course.duration) : '-',
+      cie: course.cieMarks !== undefined ? Number(course.cieMarks) : 50,
+      see: course.seeMarks !== undefined ? Number(course.seeMarks) : 50,
+      total: course.totalMarks !== undefined ? Number(course.totalMarks) : 100,
+      creditsDisplay: numCredits,
+      numericCredits: numCredits,
+    };
+  }
+
+  if (kind === 'PCCL') {
+    return {
+      ltp,
+      teachingDept,
+      duration: course.duration !== undefined ? String(course.duration) : '03',
+      cie: course.cieMarks !== undefined ? Number(course.cieMarks) : 50,
+      see: course.seeMarks !== undefined ? Number(course.seeMarks) : 50,
+      total: course.totalMarks !== undefined ? Number(course.totalMarks) : 100,
+      creditsDisplay: numCredits,
+      numericCredits: numCredits,
+    };
+  }
+
+  let defaultDuration = '03';
+  if (numCredits === 2) defaultDuration = '02';
+  else if (numCredits === 1) defaultDuration = '01';
+  else if (numCredits >= 3) defaultDuration = '03';
+
+  return {
+    ltp,
+    teachingDept,
+    duration: course.duration !== undefined ? String(course.duration) : defaultDuration,
+    cie: course.cieMarks !== undefined ? Number(course.cieMarks) : 50,
+    see: course.seeMarks !== undefined ? Number(course.seeMarks) : 100,
+    total: course.totalMarks !== undefined ? Number(course.totalMarks) : 100,
+    creditsDisplay: numCredits,
+    numericCredits: numCredits,
+  };
+}
+
+// Scheme-only helper to build elective group baskets
+function buildElectiveGroupsList(courses, type, deptFallback) {
+  if (!courses || courses.length === 0) return [];
+
+  const groupsMap = new Map();
+  courses.forEach((c) => {
+    const code = (c.code || c.courseCode || '').trim();
+    const groupKey = c.electiveGroup
+      ? String(c.electiveGroup).trim()
+      : (code.length > 1 ? code.slice(0, -1) : code);
+    if (!groupsMap.has(groupKey)) {
+      groupsMap.set(groupKey, []);
+    }
+    groupsMap.get(groupKey).push(c);
+  });
+
+  const sortedKeys = Array.from(groupsMap.keys()).sort();
+
+  return sortedKeys.map((key, idx) => {
+    const groupCourses = groupsMap.get(key).slice().sort((a, b) =>
+      (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || '')
+    );
+
+    const firstCourse = groupCourses[0];
+    let label = '';
+    if (firstCourse.electiveGroup) {
+      const egStr = String(firstCourse.electiveGroup).trim();
+      const m = egStr.match(/(?:Program|Open)?\s*Elective\s*(?:Course)?\s*[–-]?\s*([IVXLCDM\d]+)$/i);
+      label = m ? m[1] : egStr;
+    } else {
+      label = ROMAN_NUMERALS_LIST[idx] || String(idx + 1);
+    }
+
+    const title = type === 'PEC'
+      ? `Program Elective Course – ${label}`
+      : `Open Elective Course – ${label}`;
+
+    const firstCode = (firstCourse.code || firstCourse.courseCode || '').trim();
+    const slotCode = firstCode.length >= 2 ? `${firstCode.slice(0, -2)}XX` : `${firstCode}XX`;
+    const firstVals = computeSchemeRowValues(firstCourse, type, deptFallback);
+
+    const slotRow = {
+      isSlot: true,
+      courseType: type,
+      code: slotCode,
+      title: title,
+      teachingDept: firstVals.teachingDept,
+      ltp: firstVals.ltp,
+      duration: firstVals.duration,
+      cie: firstVals.cie,
+      see: firstVals.see,
+      total: firstVals.total,
+      creditsDisplay: firstVals.creditsDisplay,
+      numericCredits: firstVals.numericCredits,
+    };
+
+    const coursesInGroup = groupCourses.map((c) => {
+      const cVals = computeSchemeRowValues(c, type, deptFallback);
+      return {
+        isGroupItem: true,
+        groupLabel: label,
+        courseType: `${type}-${label}`,
+        code: c.code || c.courseCode || '',
+        title: c.title || c.courseTitle || '',
+        teachingDept: cVals.teachingDept,
+        ltp: cVals.ltp,
+        duration: cVals.duration,
+        cie: cVals.cie,
+        see: cVals.see,
+        total: cVals.total,
+        creditsDisplay: cVals.creditsDisplay,
+        numericCredits: cVals.numericCredits,
+      };
+    });
+
+    return {
+      groupKey: key,
+      label,
+      title,
+      slotRow,
+      courses: coursesInGroup,
+    };
+  });
+}
+
+function createSchemeRow(course, displayType, deptFallback, kindOverride) {
+  const kind = kindOverride || getSchemeKind(course);
+  const vals = computeSchemeRowValues(course, kind, deptFallback);
+  return {
+    raw: course,
+    courseType: displayType,
+    code: course.code || course.courseCode || '',
+    title: course.title || course.courseTitle || '',
+    teachingDept: vals.teachingDept,
+    ltp: vals.ltp,
+    duration: vals.duration,
+    cie: vals.cie,
+    see: vals.see,
+    total: vals.total,
+    creditsDisplay: vals.creditsDisplay,
+    numericCredits: vals.numericCredits,
+  };
+}
+
+function getSemesterNotes(hasPEC) {
+  const notes = [
+    {
+      id: 'abbr',
+      lead: 'HSMS:',
+      text: ' Humanity and management Science course, PCC: Professional Core Course, PCCL: Professional Core Course laboratory, AEC: Ability Enhancement course, MC: Mandatory Course, L: Lecture, T: Tutorial, P: Practical, CIE: Continuous Internal Evaluation, SEE: Semester End Evaluation. PEC: Program elective course, PROJ: Project. TD: Teaching department.',
+    },
+  ];
+
+  if (hasPEC) {
+    notes.push({
+      id: 'pec',
+      lead: 'Professional Elective Courses (PEC):',
+      text: ' A professional elective course is intended to enhance the depth and breadth of educational experience in the curriculum. Multidisciplinary courses are added to supplement latest trends and technologies in engineering.',
+    });
+  }
+
+  notes.push({
+    id: 'eval',
+    lead: 'Evaluation Norms:',
+    text: ' Continuous Internal Evaluation (CIE) and Semester End Examination (SEE) are conducted adhering to autonomous regulations of SDMCET Dharwad approved by VTU, Belagavi.',
+  });
+
+  return notes;
+}
+
+function getSchemeRowHeight(title) {
+  const lines = Math.max(1, Math.ceil((title || '').length / SCHEME_CHARS_PER_LINE_TITLE));
+  return lines * SCHEME_LINE_HEIGHT_MM + SCHEME_ROW_PADDING_MM;
+}
+
+function getSchemeNoteHeight(lead, text) {
+  const fullText = (lead || '') + (text || '');
+  const lines = Math.max(1, Math.ceil(fullText.length / SCHEME_CHARS_PER_LINE_NOTE));
+  return lines * SCHEME_NOTE_LINE_HEIGHT_MM + SCHEME_NOTE_ROW_PADDING_MM;
+}
+
+// Pure helper to paginate scheme of teaching and examinations blocks across pages
+export function buildSchemePages({
+  semesterVal,
+  semCourses,
+  deptName,
+  currentAy,
+  deptFallback,
+}) {
+  const classified = (semCourses || []).map((c) => ({
+    raw: c,
+    kind: getSchemeKind(c),
+  }));
+
+  const pecCourses = classified.filter((item) => item.kind === 'PEC').map((item) => item.raw);
+  const oecCourses = classified.filter((item) => item.kind === 'OEC').map((item) => item.raw);
+  const hasPEC = pecCourses.length > 0;
+
+  const pecGroups = buildElectiveGroupsList(pecCourses, 'PEC', deptFallback);
+  const oecGroups = buildElectiveGroupsList(oecCourses, 'OEC', deptFallback);
+
+  // Main table buckets
+  const bucket1 = classified
+    .filter((item) => item.kind !== 'audit' && !['PEC', 'OEC', 'PCCL', 'PROJ', 'MC'].includes(item.kind))
+    .map((item) => item.raw)
+    .sort((a, b) => (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || ''))
+    .map((c) => createSchemeRow(c, getCourseTypeCategory(c), deptFallback));
+
+  const pecSlotRows = pecGroups.map((g) => g.slotRow);
+  const oecSlotRows = oecGroups.map((g) => g.slotRow);
+
+  const bucket3 = classified
+    .filter((item) => item.kind === 'PCCL' && item.kind !== 'audit')
+    .map((item) => item.raw)
+    .sort((a, b) => (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || ''))
+    .map((c) => createSchemeRow(c, 'PCCL', deptFallback));
+
+  const bucket4 = classified
+    .filter((item) => item.kind === 'PROJ' && item.kind !== 'audit')
+    .map((item) => item.raw)
+    .sort((a, b) => (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || ''))
+    .map((c) => createSchemeRow(c, 'PROJ', deptFallback));
+
+  const bucket5a = classified
+    .filter((item) => item.kind === 'MC' && item.kind !== 'audit')
+    .map((item) => item.raw)
+    .sort((a, b) => (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || ''))
+    .map((c) => createSchemeRow(c, 'MC', deptFallback));
+
+  const bucket5b = classified
+    .filter((item) => item.kind === 'audit')
+    .map((item) => item.raw)
+    .sort((a, b) => (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || ''))
+    .map((c) => createSchemeRow(c, getCourseTypeCategory(c), deptFallback, 'audit'));
+
+  const mainRows = [
+    ...bucket1,
+    ...pecSlotRows,
+    ...oecSlotRows,
+    ...bucket3,
+    ...bucket4,
+    ...bucket5a,
+    ...bucket5b,
+  ];
+
+  mainRows.forEach((r, i) => {
+    r.slNo = i + 1;
+  });
+
+  const totalMarks = mainRows.reduce((sum, r) => sum + (Number(r.total) || 0), 0);
+  const totalCredits = mainRows.reduce((sum, r) => sum + (Number(r.numericCredits) || 0), 0);
+
+  let nextSlNo = mainRows.length + 1;
+  const allElectiveGroups = [...pecGroups, ...oecGroups];
+  allElectiveGroups.forEach((g) => {
+    g.courses.forEach((cRow) => {
+      cRow.slNo = nextSlNo++;
+    });
+  });
+
+  const notes = getSemesterNotes(hasPEC);
+
+  const pages = [];
+  const maxHeight = SCHEME_USABLE_HEIGHT_MM - SCHEME_SAFETY_MARGIN_MM;
+
+  let currentPage = {
+    isFirstPage: true,
+    hasMainHeader: true,
+    mainRows: [],
+    showTotalRow: false,
+    totalMarks,
+    totalCredits,
+    electiveSections: [],
+    notes: [],
+  };
+  let currentHeight = SCHEME_HEADER_BLOCK_HEIGHT_MM;
+
+  const startNewPage = () => {
+    pages.push(currentPage);
+    currentPage = {
+      isFirstPage: false,
+      hasMainHeader: false,
+      mainRows: [],
+      showTotalRow: false,
+      totalMarks,
+      totalCredits,
+      electiveSections: [],
+      notes: [],
+    };
+    currentHeight = 0;
+  };
+
+  if (mainRows.length === 0) {
+    currentHeight += 12;
+    currentPage.showTotalRow = true;
+    currentHeight += SCHEME_TOTAL_ROW_HEIGHT_MM;
+  } else {
+    for (let i = 0; i < mainRows.length; i++) {
+      const row = mainRows[i];
+      const rHeight = getSchemeRowHeight(row.title);
+      if (currentHeight + rHeight > maxHeight && currentPage.mainRows.length > 0) {
+        startNewPage();
+      }
+      currentPage.mainRows.push(row);
+      currentHeight += rHeight;
+    }
+
+    if (currentHeight + SCHEME_TOTAL_ROW_HEIGHT_MM > maxHeight && currentPage.mainRows.length > 0) {
+      startNewPage();
+    }
+    currentPage.showTotalRow = true;
+    currentHeight += SCHEME_TOTAL_ROW_HEIGHT_MM;
+  }
+
+  for (const group of allElectiveGroups) {
+    let sectionForGroup = {
+      title: group.title,
+      showHeader: true,
+      rows: [],
+    };
+
+    const firstRowHeight = group.courses.length > 0 ? getSchemeRowHeight(group.courses[0].title) : 7;
+    const minHeightNeeded = SCHEME_GROUP_HEADER_HEIGHT_MM + firstRowHeight;
+
+    if (currentHeight + minHeightNeeded > maxHeight) {
+      startNewPage();
+    }
+
+    currentHeight += SCHEME_GROUP_HEADER_HEIGHT_MM;
+
+    for (let j = 0; j < group.courses.length; j++) {
+      const cRow = group.courses[j];
+      const rHeight = getSchemeRowHeight(cRow.title);
+
+      if (currentHeight + rHeight > maxHeight) {
+        if (sectionForGroup.rows.length > 0 || sectionForGroup.showHeader) {
+          currentPage.electiveSections.push(sectionForGroup);
+        }
+        startNewPage();
+        sectionForGroup = {
+          title: group.title,
+          showHeader: false,
+          rows: [],
+        };
+      }
+
+      sectionForGroup.rows.push(cRow);
+      currentHeight += rHeight;
+    }
+
+    if (sectionForGroup.rows.length > 0) {
+      currentPage.electiveSections.push(sectionForGroup);
+    }
+  }
+
+  const notesMargin = 4;
+  for (let k = 0; k < notes.length; k++) {
+    const note = notes[k];
+    const nHeight = getSchemeNoteHeight(note.lead, note.text);
+    const addedMargin = currentPage.notes.length === 0 ? notesMargin : 0;
+
+    if (currentHeight + nHeight + addedMargin > maxHeight && (currentPage.mainRows.length > 0 || currentPage.electiveSections.length > 0 || currentPage.notes.length > 0)) {
+      startNewPage();
+    }
+    currentPage.notes.push(note);
+    currentHeight += nHeight + addedMargin;
+  }
+
+  pages.push(currentPage);
+
+  return pages;
+}
 
 // Helper to determine Year in Roman (I, II, III, IV)
 function getYearRoman(sem) {
@@ -176,10 +614,48 @@ export default function MergedSyllabusBook({
   const F = BOS_DEFAULT_FORMATTING;
   const pageFont = { fontFamily: F.fontFamily, fontSize: F.fontSize, lineHeight: F.lineSpacing };
 
-  // Compute sequential start page for every course (front matter = 6 pages + scheme pages for each semester)
-  const schemePageCount = targetSems.length || 1;
+  // Helper to render shared column widths so continuation pages align
+  const renderSchemeColgroup = () => (
+    <colgroup>
+      <col style={{ width: '5%' }} />
+      <col style={{ width: '7%' }} />
+      <col style={{ width: '10%' }} />
+      <col style={{ width: '26%' }} />
+      <col style={{ width: '8%' }} />
+      <col style={{ width: '5%' }} />
+      <col style={{ width: '5%' }} />
+      <col style={{ width: '5%' }} />
+      <col style={{ width: '6%' }} />
+      <col style={{ width: '5%' }} />
+      <col style={{ width: '5%' }} />
+      <col style={{ width: '6%' }} />
+      <col style={{ width: '7%' }} />
+    </colgroup>
+  );
+
+  // Build scheme pages for all target semesters dynamically
+  let currentSchemePageNum = 7;
+  const allSemesterSchemePages = targetSems.map((semVal) => {
+    const semCourses = targetSems.length === 1
+      ? courses
+      : courses.filter((c) => getCourseSem(c) === Number(semVal));
+    const pages = buildSchemePages({
+      semesterVal: semVal,
+      semCourses,
+      deptName,
+      currentAy,
+      deptFallback: myDept?.code || book?.department?.toUpperCase() || 'CSE',
+    });
+    const numberedPages = pages.map((p) => {
+      const pNum = currentSchemePageNum++;
+      return { ...p, pageNum: pNum, semVal };
+    });
+    return { semVal, pages: numberedPages };
+  });
+
+  const totalSchemePages = currentSchemePageNum - 7;
   const courseStartPages = [];
-  let nextStart = 7 + schemePageCount;
+  let nextStart = 7 + totalSchemePages;
   courses.forEach((c) => {
     courseStartPages.push(nextStart);
     nextStart += getCoursePageCount(c);
@@ -616,136 +1092,166 @@ export default function MergedSyllabusBook({
       </div>
 
       {/* =========================================================================
-          SCHEME OF TEACHING AND EXAMINATIONS (Separate page for each semester)
+          SCHEME OF TEACHING AND EXAMINATIONS (Dynamic pages per semester)
           ========================================================================= */}
-      {targetSems.map((semVal, semIdx) => {
-        const pageNum = 7 + semIdx;
+      {allSemesterSchemePages.map(({ semVal, pages }) => {
         const semRomanSingle = ROMAN_SEMS[semVal] || String(semVal);
-        const semCourses = targetSems.length === 1
-          ? courses
-          : courses.filter((c) => getCourseSem(c) === Number(semVal));
-        const semTotalCredits = semCourses.reduce(
-          (sum, c) => sum + (Number(c.credits) || (c.courseCredits !== undefined ? Number(c.courseCredits) : 3)),
-          0
-        );
-        const semTotalMarks = semCourses.length * 100;
-        const isLastSchemePage = semIdx === targetSems.length - 1 && courses.length === 0;
+        return pages.map((page, pageIdx) => {
+          const isFirstPageOfSem = pageIdx === 0;
+          const isLastSchemePageInBook = page.pageNum === 6 + totalSchemePages && courses.length === 0;
 
-        return (
-          <React.Fragment key={`scheme-sem-${semVal}`}>
-            <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
-              Page {pageNum} — Scheme of Teaching and Examinations ({semRomanSingle} Semester)
-            </div>
-            <div className={`sdmcet-page sdmcet-doc-font ${isLastSchemePage ? 'sdmcet-page-last' : ''}`} style={pageFont}>
-              {renderBookHeader()}
-              <div className="sdmcet-page-body flex-1 flex flex-col justify-between py-1">
-                <div>
-                  <div className="text-center space-y-0.5 mb-3">
-                    <div className="bos-h2 uppercase tracking-wide">
-                      SDM COLLEGE OF ENGINEERING AND TECHNOLOGY, DHARWAD
-                    </div>
-                    <div className="font-semibold">
-                      Department of {deptName}
-                    </div>
-                    <div className="bos-h2 text-slate-900">
-                      {semRomanSingle} Semester
-                    </div>
-                    <div className="bos-small font-semibold text-slate-700">
-                      Scheme of Teaching and Examinations {currentAy}
-                    </div>
-                  </div>
+          return (
+            <React.Fragment key={`scheme-sem-${semVal}-p-${pageIdx}`}>
+              <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
+                Page {page.pageNum} — Scheme of Teaching and Examinations ({semRomanSingle} Semester{pages.length > 1 ? ` - Page ${pageIdx + 1}` : ''})
+              </div>
+              <div
+                className={`sdmcet-page sdmcet-doc-font ${isLastSchemePageInBook ? 'sdmcet-page-last' : ''}`}
+                style={pageFont}
+              >
+                {renderBookHeader()}
+                <div className="sdmcet-page-body flex-1 flex flex-col justify-between py-1">
+                  <div>
+                    {/* Title block on first page of each semester */}
+                    {isFirstPageOfSem && (
+                      <div className="scheme-title-block">
+                        <div className="scheme-title-line uppercase tracking-wide">
+                          SDM COLLEGE OF ENGINEERING AND TECHNOLOGY, DHARWAD
+                        </div>
+                        <div className="scheme-title-line">
+                          Department of {deptName}
+                        </div>
+                        <div className="scheme-title-line">
+                          {semRomanSingle} Semester
+                        </div>
+                        <div className="scheme-title-line">
+                          Scheme of Teaching and Examinations {currentAy}
+                        </div>
+                      </div>
+                    )}
 
-                  {/* Teaching Scheme Table with official BoS cyan header matching college PDF format */}
-                  <div className="overflow-x-auto mb-3">
-                    <table className="w-full border-collapse border border-black text-[10px] text-center" style={{ lineHeight: 1.15 }}>
-                      <thead className="bg-[#00b0f0] font-bold text-black">
-                        <tr>
-                          <th rowSpan="2" className="border border-black p-1 w-6">Sl No</th>
-                          <th rowSpan="2" className="border border-black p-1 w-12">Course</th>
-                          <th rowSpan="2" className="border border-black p-1 w-18 font-mono">Course Code</th>
-                          <th rowSpan="2" className="border border-black p-1 text-left">Course Title</th>
-                          <th rowSpan="2" className="border border-black p-1 w-12">Teaching Dept</th>
-                          <th colSpan="3" className="border border-black p-0.5">Teaching Hrs/Week</th>
-                          <th colSpan="4" className="border border-black p-0.5">Examination</th>
-                          <th rowSpan="2" className="border border-black p-1 w-8">Credits</th>
-                        </tr>
-                        <tr>
-                          <th className="border border-black p-0.5 w-5">L</th>
-                          <th className="border border-black p-0.5 w-5">T</th>
-                          <th className="border border-black p-0.5 w-5">P</th>
-                          <th className="border border-black p-0.5 w-12">Duration in Hrs</th>
-                          <th className="border border-black p-0.5 w-8">CIE Marks</th>
-                          <th className="border border-black p-0.5 w-8">SEE Marks</th>
-                          <th className="border border-black p-0.5 w-8">Total Marks</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {semCourses.length === 0 ? (
-                          <tr>
-                            <td colSpan="13" className="border border-black p-4 text-center text-slate-500 italic">
-                              No approved courses compiled for Semester {semVal} scheme yet.
-                            </td>
-                          </tr>
-                        ) : (
-                          semCourses.map((course, idx) => {
-                            const ltp = parseLtp(course.ltp);
-                            const cType = getCourseTypeCategory(course);
-                            const cred = course.credits !== undefined ? course.credits : (course.courseCredits || 3);
-                            const isLab = cType === 'PCCL' || cType === 'PROJ';
-                            const duration = isLab ? '-' : '03';
-                            const cie = 50;
-                            const see = isLab ? 50 : 100;
-                            const tot = isLab ? 100 : 100;
-
-                            return (
-                              <tr key={course.code || course.courseCode || idx} className="hover:bg-slate-50">
-                                <td className="border border-black p-1 font-bold">{idx + 1}</td>
-                                <td className="border border-black p-1 font-bold">{cType}</td>
-                                <td className="border border-black p-1 font-mono font-bold">{course.code || course.courseCode}</td>
-                                <td className="border border-black p-1 text-left font-semibold">{course.title || course.courseTitle}</td>
-                                <td className="border border-black p-1 font-bold">{myDept?.code || 'CSE'}</td>
-                                <td className="border border-black p-1">{ltp.l}</td>
-                                <td className="border border-black p-1">{ltp.t}</td>
-                                <td className="border border-black p-1">{ltp.p}</td>
-                                <td className="border border-black p-1">{duration}</td>
-                                <td className="border border-black p-1">{cie}</td>
-                                <td className="border border-black p-1">{see}</td>
-                                <td className="border border-black p-1">{tot}</td>
-                                <td className="border border-black p-1 font-bold">{cred}</td>
-                              </tr>
-                            );
-                          })
+                    {/* Table: render if there are main rows, empty message, or elective sections on this page */}
+                    {(page.hasMainHeader || page.mainRows.length > 0 || page.showTotalRow || page.electiveSections.length > 0) && (
+                      <table className="scheme-table">
+                        {renderSchemeColgroup()}
+                        {page.hasMainHeader && (
+                          <thead>
+                            <tr>
+                              <th rowSpan="2" className="scheme-th">Sl No</th>
+                              <th rowSpan="2" className="scheme-th">Course</th>
+                              <th rowSpan="2" className="scheme-th font-mono">Course Code</th>
+                              <th rowSpan="2" className="scheme-th">Course Title</th>
+                              <th rowSpan="2" className="scheme-th">Teaching Department</th>
+                              <th colSpan="3" className="scheme-th">Teaching Hrs/Week</th>
+                              <th colSpan="4" className="scheme-th">Examination</th>
+                              <th rowSpan="2" className="scheme-th">Credits</th>
+                            </tr>
+                            <tr>
+                              <th className="scheme-th">
+                                <div>Lecture</div>
+                                <div>L</div>
+                              </th>
+                              <th className="scheme-th">
+                                <div>Tutorial</div>
+                                <div>T</div>
+                              </th>
+                              <th className="scheme-th">
+                                <div>Practical</div>
+                                <div>P</div>
+                              </th>
+                              <th className="scheme-th">Duration in Hrs</th>
+                              <th className="scheme-th">CIE Marks</th>
+                              <th className="scheme-th">SEE Marks</th>
+                              <th className="scheme-th">Total Marks</th>
+                            </tr>
+                          </thead>
                         )}
-                        {/* Totals Row */}
-                        <tr className="bg-slate-100 font-bold border-t-2 border-black">
-                          <td colSpan="11" className="border border-black p-1 text-right pr-3 uppercase">
-                            Total
-                          </td>
-                          <td className="border border-black p-1">{semTotalMarks}</td>
-                          <td className="border border-black p-1 font-bold">{semTotalCredits}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+                        <tbody>
+                          {page.hasMainHeader && page.mainRows.length === 0 && (
+                            <tr>
+                              <td colSpan="13" className="scheme-td scheme-td-center italic py-4 text-slate-500">
+                                No approved courses compiled for Semester {semVal} scheme yet.
+                              </td>
+                            </tr>
+                          )}
 
-                {/* Scheme Notes & Abbreviations */}
-                <div className="bos-small border-t border-slate-300 pt-2 text-justify text-slate-800 space-y-1">
-                  <p>
-                    <strong className="font-bold">HSMS:</strong> Humanity and management Science course, <strong className="font-bold">PCC:</strong> Professional Core Course, <strong className="font-bold">PCCL:</strong> Professional Core Course laboratory, <strong className="font-bold">AEC:</strong> Ability Enhancement course, <strong className="font-bold">MC:</strong> Mandatory Course, <strong className="font-bold">L:</strong> Lecture, <strong className="font-bold">T:</strong> Tutorial, <strong className="font-bold">P:</strong> Practical, <strong className="font-bold">CIE:</strong> Continuous Internal Evaluation, <strong className="font-bold">SEE:</strong> Semester End Evaluation. <strong className="font-bold">PEC:</strong> Program elective course, <strong className="font-bold">PROJ:</strong> Project. <strong className="font-bold">TD:</strong> Teaching department.
-                  </p>
-                  <p>
-                    <strong className="font-bold">Professional Elective Courses (PEC):</strong> A professional elective course is intended to enhance the depth and breadth of educational experience in the curriculum. Multidisciplinary courses are added to supplement latest trends and technologies in engineering.
-                  </p>
-                  <p>
-                    <strong className="font-bold">Evaluation Norms:</strong> Continuous Internal Evaluation (CIE) and Semester End Examination (SEE) are conducted adhering to autonomous regulations of SDMCET Dharwad approved by VTU, Belagavi.
-                  </p>
+                          {page.mainRows.map((row) => (
+                            <tr key={row.code || row.title}>
+                              <td className="scheme-td scheme-td-center font-bold">{row.slNo}</td>
+                              <td className="scheme-td scheme-td-center font-bold">{row.courseType}</td>
+                              <td className="scheme-td scheme-td-center font-mono font-bold">{row.code}</td>
+                              <td className="scheme-td scheme-td-left font-semibold">{row.title}</td>
+                              <td className="scheme-td scheme-td-center font-bold">{row.teachingDept}</td>
+                              <td className="scheme-td scheme-td-center">{row.ltp.l}</td>
+                              <td className="scheme-td scheme-td-center">{row.ltp.t}</td>
+                              <td className="scheme-td scheme-td-center">{row.ltp.p}</td>
+                              <td className="scheme-td scheme-td-center">{row.duration}</td>
+                              <td className="scheme-td scheme-td-center">{row.cie}</td>
+                              <td className="scheme-td scheme-td-center">{row.see}</td>
+                              <td className="scheme-td scheme-td-center">{row.total}</td>
+                              <td className="scheme-td scheme-td-center font-bold">{row.creditsDisplay}</td>
+                            </tr>
+                          ))}
+
+                          {page.showTotalRow && (
+                            <tr>
+                              <td colSpan="11" className="scheme-total-label uppercase">
+                                Total
+                              </td>
+                              <td className="scheme-total-val">{page.totalMarks}</td>
+                              <td className="scheme-total-val">{page.totalCredits}</td>
+                            </tr>
+                          )}
+
+                          {page.electiveSections.map((sec, secIdx) => (
+                            <React.Fragment key={`${sec.title}-${secIdx}`}>
+                              {sec.showHeader && (
+                                <tr>
+                                  <td colSpan="13" className="scheme-group-header">
+                                    {sec.title}
+                                  </td>
+                                </tr>
+                              )}
+                              {sec.rows.map((row) => (
+                                <tr key={row.code || row.title}>
+                                  <td className="scheme-td scheme-td-center font-bold">{row.slNo}</td>
+                                  <td className="scheme-td scheme-td-center font-bold">{row.courseType}</td>
+                                  <td className="scheme-td scheme-td-center font-mono font-bold">{row.code}</td>
+                                  <td className="scheme-td scheme-td-left font-semibold">{row.title}</td>
+                                  <td className="scheme-td scheme-td-center font-bold">{row.teachingDept}</td>
+                                  <td className="scheme-td scheme-td-center">{row.ltp.l}</td>
+                                  <td className="scheme-td scheme-td-center">{row.ltp.t}</td>
+                                  <td className="scheme-td scheme-td-center">{row.ltp.p}</td>
+                                  <td className="scheme-td scheme-td-center">{row.duration}</td>
+                                  <td className="scheme-td scheme-td-center">{row.cie}</td>
+                                  <td className="scheme-td scheme-td-center">{row.see}</td>
+                                  <td className="scheme-td scheme-td-center">{row.total}</td>
+                                  <td className="scheme-td scheme-td-center font-bold">{row.creditsDisplay}</td>
+                                </tr>
+                              ))}
+                            </React.Fragment>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+
+                    {/* Notes box on this page (if any) */}
+                    {page.notes.length > 0 && (
+                      <div className="scheme-notes-box">
+                        {page.notes.map((note) => (
+                          <div key={note.id} className="scheme-note-row">
+                            <strong>{note.lead}</strong>{note.text}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  {renderBookFooter(page.pageNum)}
                 </div>
               </div>
-              {renderBookFooter(pageNum)}
-            </div>
-          </React.Fragment>
-        );
+            </React.Fragment>
+          );
+        });
       })}
 
       {/* =========================================================================
