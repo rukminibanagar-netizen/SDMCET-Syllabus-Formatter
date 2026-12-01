@@ -131,3 +131,28 @@ export const PG_DEPARTMENTS = [
     activeScheme: "Autonomous MBA Scheme"
   }
 ];
+
+export const TEACHING_DEPARTMENTS = [
+  { id: 'math', code: 'MATH', name: 'Mathematics' },
+  { id: 'phy', code: 'PHY', name: 'Physics' },
+  { id: 'chy', code: 'CHY', name: 'Chemistry' },
+  { id: 'hum', code: 'HUM', name: 'Humanities (English & Kannada)' },
+  { id: 'pey', code: 'PE&Y', name: 'Physical Education & Yoga' },
+];
+
+export function getAnyDepartmentById(id) {
+  if (!id) return null;
+  const target = String(id).trim();
+  const targetLower = target.toLowerCase();
+  const all = [...UG_DEPARTMENTS, ...PG_DEPARTMENTS, ...TEACHING_DEPARTMENTS];
+  return (
+    all.find((d) => d.id === target) ||
+    all.find(
+      (d) =>
+        d.id.toLowerCase() === targetLower ||
+        d.code.toLowerCase() === targetLower ||
+        d.name.toLowerCase() === targetLower
+    ) ||
+    null
+  );
+}

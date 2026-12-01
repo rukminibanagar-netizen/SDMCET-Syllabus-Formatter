@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { API_URL } from '../api'
-import { UG_DEPARTMENTS, PG_DEPARTMENTS } from '../data/departments'
+import { UG_DEPARTMENTS, PG_DEPARTMENTS, getAnyDepartmentById } from '../data/departments'
 import { SCHEMES } from '../data/schemes'
 import { doDepartmentsMatch } from '../utils/deptHelper'
 import collegeImg from '../assets/college-image.png'
@@ -209,12 +209,14 @@ export default function Home() {
                 {assignments.map((a) => {
                   const cat = a.category === 'pg' ? 'pg' : 'ug'
                   const deptList = cat === 'pg' ? PG_DEPARTMENTS : UG_DEPARTMENTS
-                  const matchedDept = deptList.find(
-                    (d) =>
-                      doDepartmentsMatch(d.id, a.department) ||
-                      doDepartmentsMatch(d.name, a.department) ||
-                      doDepartmentsMatch(d.code, a.department)
-                  )
+                  const matchedDept =
+                    getAnyDepartmentById(a.department) ||
+                    deptList.find(
+                      (d) =>
+                        doDepartmentsMatch(d.id, a.department) ||
+                        doDepartmentsMatch(d.name, a.department) ||
+                        doDepartmentsMatch(d.code, a.department)
+                    )
                   const deptSlug = matchedDept ? matchedDept.id : String(a.department || '').toLowerCase()
                   const matchedScheme =
                     SCHEMES.find((s) => s.id === a.schemeId || s.label === a.scheme) || SCHEMES[0]
@@ -267,7 +269,7 @@ export default function Home() {
                         </div>
                         <div className="text-[11px] text-slate-300 space-y-0.5">
                           <div>
-                            {a.departmentName || a.department} • Semester {a.semester} • {a.scheme || a.schemeId}
+                            {a.departmentName || matchedDept?.name || a.department} • Semester {a.semester} • {a.scheme || a.schemeId}
                           </div>
                           <div className="text-slate-400">
                             Assigned by {a.assignedByName || 'HOD'} •{' '}

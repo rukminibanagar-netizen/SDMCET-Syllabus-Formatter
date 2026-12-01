@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { UG_DEPARTMENTS, PG_DEPARTMENTS } from '../data/departments';
+import { UG_DEPARTMENTS, PG_DEPARTMENTS, getAnyDepartmentById } from '../data/departments';
 import { SCHEMES, SEMESTER_COUNT } from '../data/schemes';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -785,7 +785,12 @@ export default function SyllabusStudio() {
   const { user } = useAuth();
 
   const type = category === 'pg' ? 'pg' : 'ug';
-  const currentDept = (type === 'pg' ? PG_DEPARTMENTS : UG_DEPARTMENTS).find((d) => d.id === deptId);
+  const baseDept =
+    (type === 'pg' ? PG_DEPARTMENTS : UG_DEPARTMENTS).find((d) => d.id === deptId) ||
+    getAnyDepartmentById(deptId);
+  const currentDept = baseDept
+    ? { ...baseDept, degree: baseDept.degree || (type === 'pg' ? 'M.Tech' : 'B.E.') }
+    : null;
   const scheme = SCHEMES.find((s) => s.id === schemeId);
   const semNum = Number(sem);
 

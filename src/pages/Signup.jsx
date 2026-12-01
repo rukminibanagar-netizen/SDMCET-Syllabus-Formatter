@@ -13,12 +13,18 @@ const DEPARTMENTS = [
   'Chemical Engineering',
   'Artificial Intelligence & Machine Learning',
   'Basic Sciences & Humanities',
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'Humanities (English & Kannada)',
+  'Physical Education & Yoga',
 ];
 
 export default function Signup() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [department, setDepartment] = useState('Computer Science & Engineering');
+  const [role, setRole] = useState('faculty');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -47,7 +53,7 @@ export default function Signup() {
       const res = await fetch(`${API_URL}/auth/signup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password, department }),
+        body: JSON.stringify({ name, email, password, department, role }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -96,7 +102,7 @@ export default function Signup() {
                 {success}
               </p>
               <div className="p-3 bg-white/5 rounded-xl border border-white/10 text-[11px] text-slate-300">
-                <strong>Next Step:</strong> The administrator will review your credentials. Once approved, you will receive an email confirmation and can sign in with your password.
+                <strong>Next Step:</strong> Your department HOD or administrator will review and approve your account. Once approved, you can sign in directly with your email and password.
               </div>
             </div>
             <div className="flex flex-col sm:flex-row gap-2 justify-center pt-2">
@@ -129,6 +135,18 @@ export default function Signup() {
                     className={inputClass}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-300 mb-1">Academic Role</label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-slate-800"
+                >
+                  <option value="faculty" className="text-slate-900 bg-white">Faculty</option>
+                  <option value="hod" className="text-slate-900 bg-white">Head of Department (HOD)</option>
+                </select>
               </div>
 
               <div>
