@@ -176,6 +176,14 @@ export default function HODDashboard() {
   const [reassignError, setReassignError] = useState('');
   const [removeLoadingId, setRemoveLoadingId] = useState(null);
 
+  // Cross-department faculty assignment state (Phase 2)
+  const [includeOtherFaculty, setIncludeOtherFaculty] = useState(false);
+  const [reassignIncludeOther, setReassignIncludeOther] = useState(false);
+  const [allApprovedFaculty, setAllApprovedFaculty] = useState([]);
+  const [loadingAllFaculty, setLoadingAllFaculty] = useState(false);
+  const [outgoingAssignments, setOutgoingAssignments] = useState([]);
+  const [outgoingLoading, setOutgoingLoading] = useState(false);
+
   // Common subjects state (for branch HOD import) & appliesTo state (for teaching HODs)
   const [commonCourses, setCommonCourses] = useState([]);
   const [selectedCommonIds, setSelectedCommonIds] = useState([]);
@@ -381,20 +389,93 @@ export default function HODDashboard() {
 
   const loadAssignments = async () => {
     setAssignmentsLoading(true);
+    setOutgoingLoading(true);
     setAssignError('');
     try {
-      const res = await fetch(`${API_URL}/syllabus/hod/assignments`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const authHeader = { Authorization: `Bearer ${token}` };
+      const [assignRes, outRes] = await Promise.all([
+        fetch(`${API_URL}/syllabus/hod/assignments`, { headers: authHeader }),
+        fetch(`${API_URL}/syllabus/hod/outgoing-assignments`, { headers: authHeader }),
+      ]);
+      if (assignRes.ok) {
+        const data = await assignRes.json();
         setAssignments(Array.isArray(data) ? data : []);
+      }
+      if (outRes.ok) {
+        const outData = await outRes.json();
+        setOutgoingAssignments(Array.isArray(outData) ? outData : []);
       }
     } catch {
       setAssignError('Failed to load assigned subjects.');
     } finally {
       setAssignmentsLoading(false);
+      setOutgoingLoading(false);
     }
+  };
+
+  const loadAllApprovedFaculty = async (force = false) => {
+    if (!force && allApprovedFaculty.length > 0) return;
+    setLoadingAllFaculty(true);
+    try {
+      const res = await fetch(`${API_URL}/syllabus/hod/approved-faculty?includeOther=true`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAllApprovedFaculty(Array.isArray(data) ? data : []);
+      }
+    } catch {
+      // keep silent; approvedFaculty stays available
+    } finally {
+      setLoadingAllFaculty(false);
+    }
+  };
+
+  const renderGroupedFacultyOptions = (list, countMap = null, excludeId = null) => {
+    const filtered = excludeId ? list.filter((f) => String(f._id) !== String(excludeId)) : list;
+    const ownIdSet = new Set(approvedFaculty.map((f) => String(f._id)));
+    const ownList = [];
+    const byDept = new Map();
+
+    filtered.forEach((f) => {
+      if (ownIdSet.has(String(f._id))) {
+        ownList.push(f);
+      } else {
+        const deptLabel = f.department || 'Other Department';
+        if (!byDept.has(deptLabel)) byDept.set(deptLabel, []);
+        byDept.get(deptLabel).push(f);
+      }
+    });
+
+    const otherDepts = Array.from(byDept.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+
+    const formatLabel = (f, includeDept = false) => {
+      const base = `${f.name} (${f.email})${includeDept && f.department ? ` [${f.department}]` : ''}`;
+      return countMap ? `${base} — ${countMap[String(f._id)] || 0} assigned` : base;
+    };
+
+    return (
+      <>
+        {ownList.length > 0 && (
+          <optgroup label={`Own Department (${userDeptMatched?.name || user?.department || 'Your Dept'})`}>
+            {ownList.map((f) => (
+              <option key={f._id} value={f._id}>
+                {formatLabel(f)}
+              </option>
+            ))}
+          </optgroup>
+        )}
+        {otherDepts.map(([deptLabel, members]) => (
+          <optgroup key={deptLabel} label={deptLabel}>
+            {members.map((f) => (
+              <option key={f._id} value={f._id}>
+                {formatLabel(f, true)}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+      </>
+    );
   };
 
   useEffect(() => {
@@ -469,6 +550,7 @@ export default function HODDashboard() {
         semester: Number(assignSemester),
         facultyId: assignFacultyId,
         courses: cleanedCourses,
+        allowOtherDepartment: Boolean(includeOtherFaculty),
       };
       if (isTeachingHod) {
         payload.appliesTo = appliesToMode === 'selected' ? assignAppliesTo : [];
@@ -507,6 +589,7 @@ export default function HODDashboard() {
     setReassignModalAssignment(assignment);
     setReassignFacultyId('');
     setReassignError('');
+    setReassignIncludeOther(false);
   };
 
   const handleConfirmReassign = async () => {
@@ -522,7 +605,10 @@ export default function HODDashboard() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ facultyId: reassignFacultyId }),
+          body: JSON.stringify({
+            facultyId: reassignFacultyId,
+            allowOtherDepartment: Boolean(reassignIncludeOther),
+          }),
         }
       );
       const data = await res.json();
@@ -570,6 +656,10 @@ export default function HODDashboard() {
     );
     const isCourseMyDept =
       user?.role === 'admin' ||
+      Boolean(
+        reviewModalCourse.reviewerHodId &&
+          String(reviewModalCourse.reviewerHodId) === String(user?._id || user?.id)
+      ) ||
       (userDeptMatched && modalCourseDeptMatched
         ? modalCourseDeptMatched.id === userDeptMatched.id
         : doDepartmentsMatch(user?.department, reviewModalCourse.department) ||
@@ -996,6 +1086,10 @@ export default function HODDashboard() {
           const subDeptMatched = findDeptByValue(sub.ownerDepartment || sub.department);
           const isCourseMyDept =
             user?.role === 'admin' ||
+            Boolean(
+              sub.reviewerHodId &&
+                String(sub.reviewerHodId) === String(user?._id || user?.id)
+            ) ||
             (userDeptMatched && subDeptMatched
               ? subDeptMatched.id === userDeptMatched.id
               : doDepartmentsMatch(user?.department, sub.department) ||
@@ -1946,13 +2040,39 @@ export default function HODDashboard() {
                       onChange={(e) => setAssignFacultyId(e.target.value)}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
                     >
-                      <option value="">-- Select approved faculty --</option>
-                      {approvedFaculty.map((f) => (
-                        <option key={f._id} value={f._id}>
-                          {f.name} ({f.email}) — {assignedCountByFaculty[String(f._id)] || 0} assigned
-                        </option>
-                      ))}
+                      <option value="">
+                        {loadingAllFaculty && includeOtherFaculty
+                          ? 'Loading all departments faculty...'
+                          : '-- Select approved faculty --'}
+                      </option>
+                      {includeOtherFaculty
+                        ? renderGroupedFacultyOptions(allApprovedFaculty, assignedCountByFaculty)
+                        : approvedFaculty.map((f) => (
+                            <option key={f._id} value={f._id}>
+                              {f.name} ({f.email}) — {assignedCountByFaculty[String(f._id)] || 0} assigned
+                            </option>
+                          ))}
                     </select>
+                    <label className="mt-2 inline-flex items-center gap-2 text-[11px] font-semibold text-slate-600 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={includeOtherFaculty}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setIncludeOtherFaculty(checked);
+                          if (checked) {
+                            loadAllApprovedFaculty();
+                          } else {
+                            const stillInOwn = approvedFaculty.some(
+                              (f) => String(f._id) === String(assignFacultyId)
+                            );
+                            if (!stillInOwn) setAssignFacultyId('');
+                          }
+                        }}
+                        className="rounded text-orange-600 focus:ring-orange-500"
+                      />
+                      <span>Include faculty from other departments</span>
+                    </label>
                   </div>
                 </div>
 
@@ -2101,7 +2221,10 @@ export default function HODDashboard() {
                 <div className="flex justify-end pt-1">
                   <button
                     type="submit"
-                    disabled={assignSubmitting || approvedFaculty.length === 0}
+                    disabled={
+                      assignSubmitting ||
+                      (includeOtherFaculty ? allApprovedFaculty.length === 0 : approvedFaculty.length === 0)
+                    }
                     className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {assignSubmitting ? 'Assigning...' : 'Assign'}
@@ -2221,6 +2344,11 @@ export default function HODDashboard() {
                                           : 'Common: All branches'}
                                       </div>
                                     )}
+                                    {a.isCrossDepartment && (
+                                      <div className="text-[10px] font-bold text-sky-700 mt-0.5">
+                                        Cross-dept • {a.facultyDepartment || 'External'}
+                                      </div>
+                                    )}
                                   </td>
                                   <td className="px-4 py-3 text-slate-600">{a.scheme || a.schemeId}</td>
                                   <td className="px-4 py-3">{statusBadge(a.status)}</td>
@@ -2252,6 +2380,73 @@ export default function HODDashboard() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+
+            {/* Read-only Outgoing Cross-Department Assignments */}
+            <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+              <div className="p-5 border-b border-slate-100 bg-slate-50/50">
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Your faculty teaching other departments ({outgoingAssignments.length})
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Read-only view of your department's faculty members assigned to teach subjects for other departments. Those submissions are reviewed by the assigning department's HOD.
+                </p>
+              </div>
+
+              {outgoingLoading ? (
+                <div className="p-8 text-center text-xs text-slate-500">Loading...</div>
+              ) : outgoingAssignments.length === 0 ? (
+                <div className="p-8 text-center text-xs font-semibold text-slate-500">
+                  None
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-slate-50 border-b border-slate-100 font-bold text-slate-500 uppercase tracking-wider text-[10px]">
+                      <tr>
+                        <th className="p-4">Faculty</th>
+                        <th className="p-4">Subject</th>
+                        <th className="p-4">Teaching For Dept</th>
+                        <th className="p-4">Assigned By</th>
+                        <th className="p-4">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {outgoingAssignments.map((o) => (
+                        <tr key={o._id} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="p-4">
+                            <div className="font-bold text-slate-900">{o.facultyName}</div>
+                            {o.facultyEmail && (
+                              <div className="text-[11px] text-slate-400">{o.facultyEmail}</div>
+                            )}
+                          </td>
+                          <td className="p-4">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="font-mono font-bold text-orange-700">{o.courseCode}</span>
+                              <span className="font-bold text-slate-900">{o.courseTitle}</span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 mt-0.5">
+                              Sem {o.semester} ({(o.category || 'ug').toUpperCase()}) • {o.scheme || o.schemeId}
+                            </div>
+                          </td>
+                          <td className="p-4">
+                            <span className="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-sky-100 text-sky-800">
+                              {o.targetDepartment?.code || o.department}
+                            </span>
+                            <div className="text-[11px] text-slate-500 mt-0.5">
+                              {o.targetDepartment?.name || o.departmentName || o.department}
+                            </div>
+                          </td>
+                          <td className="p-4 font-semibold text-slate-700">
+                            {o.assignedByName || 'HOD'}
+                          </td>
+                          <td className="p-4">{statusBadge(o.status)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
@@ -2307,15 +2502,42 @@ export default function HODDashboard() {
                   disabled={reassignSubmitting}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
                 >
-                  <option value="">-- Select faculty --</option>
-                  {approvedFaculty
-                    .filter((f) => String(f._id) !== String(reassignModalAssignment.facultyId))
-                    .map((f) => (
-                      <option key={f._id} value={f._id}>
-                        {f.name} ({f.email})
-                      </option>
-                    ))}
+                  <option value="">
+                    {loadingAllFaculty && reassignIncludeOther
+                      ? 'Loading all departments faculty...'
+                      : '-- Select faculty --'}
+                  </option>
+                  {reassignIncludeOther
+                    ? renderGroupedFacultyOptions(allApprovedFaculty, null, reassignModalAssignment.facultyId)
+                    : approvedFaculty
+                        .filter((f) => String(f._id) !== String(reassignModalAssignment.facultyId))
+                        .map((f) => (
+                          <option key={f._id} value={f._id}>
+                            {f.name} ({f.email})
+                          </option>
+                        ))}
                 </select>
+                <label className="mt-2 inline-flex items-center gap-2 text-[11px] font-semibold text-slate-600 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={reassignIncludeOther}
+                    disabled={reassignSubmitting}
+                    onChange={(e) => {
+                      const checked = e.target.checked;
+                      setReassignIncludeOther(checked);
+                      if (checked) {
+                        loadAllApprovedFaculty();
+                      } else {
+                        const stillInOwn = approvedFaculty.some(
+                          (f) => String(f._id) === String(reassignFacultyId)
+                        );
+                        if (!stillInOwn) setReassignFacultyId('');
+                      }
+                    }}
+                    className="rounded text-orange-600 focus:ring-orange-500"
+                  />
+                  <span>Include faculty from other departments</span>
+                </label>
               </div>
             </div>
 

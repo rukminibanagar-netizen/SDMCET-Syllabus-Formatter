@@ -244,6 +244,14 @@ export default function Home() {
                     revision_requested: { text: 'Revision requested', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' },
                   }
                   const badge = statusMap[a.status] || statusMap.not_started
+                  const owningDeptStr = a.ownerDepartment || a.department
+                  const ownerDeptMeta = getAnyDepartmentById(owningDeptStr) || matchedDept
+                  const userDeptMeta = getAnyDepartmentById(user?.department)
+                  const isCrossDept =
+                    Boolean(a.isCrossDepartment) ||
+                    (userDeptMeta && ownerDeptMeta
+                      ? userDeptMeta.id !== ownerDeptMeta.id
+                      : Boolean(user?.department && owningDeptStr && !doDepartmentsMatch(user.department, owningDeptStr)))
 
                   return (
                     <div
@@ -258,6 +266,14 @@ export default function Home() {
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.cls}`}>
                             {badge.text}
                           </span>
+                          {isCrossDept && (
+                            <span
+                              className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/40"
+                              title={`Assigned by ${ownerDeptMeta?.name || owningDeptStr}`}
+                            >
+                              {ownerDeptMeta?.code || String(owningDeptStr || '').toUpperCase()}
+                            </span>
+                          )}
                           {a.isNew && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white">
                               New

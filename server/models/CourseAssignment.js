@@ -29,6 +29,9 @@ const courseAssignmentSchema = new mongoose.Schema(
     isCommon: { type: Boolean, default: false },
     appliesTo: { type: [String], default: [] },
     teachingDeptCode: { type: String, trim: true, default: '' },
+    facultyDepartment: { type: String, trim: true, default: '' },
+    isCrossDepartment: { type: Boolean, default: false },
+    reviewerHodId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

@@ -167,6 +167,7 @@ router.post('/save', requireAuth, async (req, res) => {
         isCommon: Boolean(matchedAssignment.isCommon),
         appliesTo: Array.isArray(matchedAssignment.appliesTo) ? matchedAssignment.appliesTo : [],
         teachingDeptCode: matchedAssignment.teachingDeptCode || '',
+        reviewerHodId: matchedAssignment.reviewerHodId || matchedAssignment.assignedBy || undefined,
       };
     }
 
@@ -199,6 +200,8 @@ router.post('/save', requireAuth, async (req, res) => {
         assignmentCommonMeta ? assignmentCommonMeta.appliesTo : [];
       const resolvedTeachingDeptCode =
         assignmentCommonMeta ? assignmentCommonMeta.teachingDeptCode : '';
+      const resolvedReviewerHodId =
+        assignmentCommonMeta?.reviewerHodId || undefined;
 
       submission = await SyllabusSubmission.create({
         category,
@@ -220,6 +223,7 @@ router.post('/save', requireAuth, async (req, res) => {
         isCommon: resolvedIsCommon,
         appliesTo: resolvedAppliesTo,
         teachingDeptCode: resolvedTeachingDeptCode,
+        reviewerHodId: resolvedReviewerHodId,
       });
     }
 
@@ -509,12 +513,16 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
       return res.status(400).json({ message: 'Selected faculty account is not approved yet.' });
     }
 
+    const allowOtherDepartment = Boolean(req.body?.allowOtherDepartment);
+    const facultyIsSameDept = doDepartmentsMatch(req.user.department, faculty.department);
+
     if (
       req.user.role !== 'admin' &&
-      !doDepartmentsMatch(req.user.department, faculty.department)
+      !facultyIsSameDept &&
+      !allowOtherDepartment
     ) {
       return res.status(400).json({
-        message: `Faculty member belongs to "${faculty.department || 'another department'}", not "${req.user.department}".`,
+        message: `Faculty member belongs to "${faculty.department || 'another department'}", not "${req.user.department}". Enable "Include faculty from other departments" to assign across departments.`,
       });
     }
 
@@ -529,7 +537,7 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
     }
 
     const resolvedDept = resolveCanonicalDepartment(
-      reqDept || faculty.department || req.user.department,
+      reqDept || req.user.department || faculty.department,
       cat
     );
 
@@ -547,6 +555,10 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
           )
         )
       : [];
+    const serverIsCrossDept = req.user.role === 'admin'
+      ? !doDepartmentsMatch(resolvedDept.id, faculty.department)
+      : !facultyIsSameDept;
+    const serverFacultyDepartment = faculty.department || '';
 
     const existingList = await CourseAssignment.find({
       category: cat,
@@ -598,6 +610,9 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
           isCommon: serverIsCommon,
           appliesTo: serverAppliesTo,
           teachingDeptCode: serverTeachingDeptCode,
+          facultyDepartment: serverFacultyDepartment,
+          isCrossDepartment: serverIsCrossDept,
+          reviewerHodId: req.user._id,
         });
         created.push(createdDoc);
       } catch (insertErr) {
@@ -665,12 +680,15 @@ router.patch('/hod/assignments/:id/reassign', requireAuth, requireHOD, async (re
     if (newFaculty.status !== 'approved') {
       return res.status(400).json({ message: 'Selected faculty account is not approved yet.' });
     }
+    const allowOtherDepartment = Boolean(req.body?.allowOtherDepartment);
+    const facultyIsSameDept = doDepartmentsMatch(req.user.department, newFaculty.department);
     if (
       req.user.role !== 'admin' &&
-      !doDepartmentsMatch(req.user.department, newFaculty.department)
+      !facultyIsSameDept &&
+      !allowOtherDepartment
     ) {
       return res.status(400).json({
-        message: `Faculty member belongs to "${newFaculty.department || 'another department'}", not "${req.user.department}".`,
+        message: `Faculty member belongs to "${newFaculty.department || 'another department'}", not "${req.user.department}". Enable "Include faculty from other departments" to reassign across departments.`,
       });
     }
 
@@ -690,12 +708,18 @@ router.patch('/hod/assignments/:id/reassign', requireAuth, requireHOD, async (re
       submission.facultyId = newFaculty._id;
       submission.facultyName = newFaculty.name;
       submission.facultyEmail = newFaculty.email;
+      submission.reviewerHodId = req.user._id;
       await submission.save();
     }
 
     assignment.facultyId = newFaculty._id;
     assignment.facultyName = newFaculty.name;
     assignment.facultyEmail = newFaculty.email;
+    assignment.facultyDepartment = newFaculty.department || '';
+    assignment.isCrossDepartment = req.user.role === 'admin'
+      ? !doDepartmentsMatch(assignment.ownerDepartment || assignment.department, newFaculty.department)
+      : !facultyIsSameDept;
+    assignment.reviewerHodId = req.user._id;
     assignment.seenByFaculty = false;
     await assignment.save();
 
@@ -779,24 +803,97 @@ router.get('/hod/faculty-requests', requireAuth, requireHOD, async (req, res) =>
   }
 });
 
-// GET /api/syllabus/hod/approved-faculty - Approved faculty in HOD's department ONLY
+// GET /api/syllabus/hod/approved-faculty - Approved faculty in HOD's department (or all if ?includeOther=true)
 router.get('/hod/approved-faculty', requireAuth, requireHOD, async (req, res) => {
   try {
     const dept = req.user.department;
-    if (!dept && req.user.role !== 'admin') {
+    const includeOther = req.query.includeOther === 'true';
+    if (!dept && req.user.role !== 'admin' && !includeOther) {
       return res.json([]);
     }
     const allApproved = await User.find({ role: 'faculty', status: 'approved' })
       .select('-password')
       .sort({ approvedAt: -1, name: 1 });
 
-    const deptApproved = req.user.role === 'admin'
-      ? allApproved
-      : allApproved.filter((f) => doDepartmentsMatch(f.department, dept));
+    const deptApproved =
+      req.user.role === 'admin' || includeOther
+        ? allApproved
+        : allApproved.filter((f) => doDepartmentsMatch(f.department, dept));
 
     res.json(deptApproved);
   } catch (err) {
     res.status(500).json({ message: 'Error loading approved faculty.' });
+  }
+});
+
+// GET /api/syllabus/hod/outgoing-assignments - Own-dept faculty assigned subjects in other departments (read-only)
+router.get('/hod/outgoing-assignments', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const hodDept = req.user.department;
+    if (!hodDept) {
+      return res.json([]);
+    }
+
+    const allAssignments = await CourseAssignment.find({}).sort({ createdAt: -1 });
+    if (allAssignments.length === 0) {
+      return res.json([]);
+    }
+
+    const missingFacDeptIds = Array.from(
+      new Set(
+        allAssignments
+          .filter((a) => !a.facultyDepartment && a.facultyId)
+          .map((a) => String(a.facultyId))
+      )
+    );
+    const facUserMap = new Map();
+    if (missingFacDeptIds.length > 0) {
+      const facUsers = await User.find({ _id: { $in: missingFacDeptIds } }).select('_id department');
+      for (const u of facUsers) {
+        facUserMap.set(String(u._id), u.department || '');
+      }
+    }
+
+    const outgoing = allAssignments.filter((a) => {
+      const facDept = a.facultyDepartment || facUserMap.get(String(a.facultyId)) || '';
+      if (!facDept || !doDepartmentsMatch(facDept, hodDept)) return false;
+      const ownerDept = a.ownerDepartment || a.department;
+      return !doDepartmentsMatch(ownerDept, hodDept);
+    });
+
+    if (outgoing.length === 0) {
+      return res.json([]);
+    }
+
+    const facultyIds = Array.from(new Set(outgoing.map((a) => String(a.facultyId))));
+    const semesters = Array.from(new Set(outgoing.map((a) => Number(a.semester))));
+    const candidateSubs = await SyllabusSubmission.find({
+      facultyId: { $in: facultyIds },
+      semester: { $in: semesters },
+    }).select('_id department departmentName semester schemeId courseCode facultyId status');
+
+    const enriched = outgoing.map((a) => {
+      const sub = findMatchingSubmissionForAssignment(a, candidateSubs);
+      const targetDeptStr = a.ownerDepartment || a.department;
+      const targetMeta = ALL_DEPARTMENTS.find(
+        (d) => d.id === targetDeptStr || doDepartmentsMatch(d.id, targetDeptStr)
+      );
+      return {
+        ...a.toObject(),
+        targetDepartment: {
+          id: targetMeta?.id || targetDeptStr,
+          code: targetMeta?.code || String(targetDeptStr || '').toUpperCase(),
+          name: a.departmentName || targetMeta?.name || targetDeptStr,
+        },
+        status: sub ? sub.status : 'not_started',
+        submissionId: sub ? sub._id : null,
+      };
+    });
+
+    res.json(enriched);
+  } catch (err) {
+    console.error('Error loading outgoing assignments:', err);
+    res.status(500).json({ message: 'Error loading outgoing cross-department assignments.' });
   }
 });
 
@@ -876,10 +973,15 @@ router.get('/hod/submissions', requireAuth, requireHOD, async (req, res) => {
           return false;
         }
       }
-      if (!dept) return true;
+      const isReviewerHod =
+        s.reviewerHodId && String(s.reviewerHodId) === String(req.user._id);
+      if (!dept) {
+        return req.user.role === 'admin' || isReviewerHod;
+      }
       return (
         doDepartmentsMatch(s.department, dept) ||
-        doDepartmentsMatch(s.departmentName, dept)
+        doDepartmentsMatch(s.departmentName, dept) ||
+        (isReviewerHod && doDepartmentsMatch(req.user.department, dept))
       );
     });
 
@@ -980,15 +1082,31 @@ router.patch('/hod/review/:id', requireAuth, requireHOD, async (req, res) => {
     const submission = await SyllabusSubmission.findById(id);
     if (!submission) return res.status(404).json({ message: 'Submission not found.' });
 
-    // Strict department authorization: HOD can only approve/reject subjects of their own department
+    // HOD cannot review or approve their own submission
+    if (
+      req.user.role !== 'admin' &&
+      submission.facultyId &&
+      String(submission.facultyId) === String(req.user._id)
+    ) {
+      return res.status(403).json({
+        message: 'You cannot review or approve your own syllabus submission.',
+      });
+    }
+
+    // Strict reviewer & department authorization:
+    // Assigning reviewer HOD or owning-department HOD can approve/reject; home HOD of cross-dept faculty cannot.
+    const isReviewerHod =
+      submission.reviewerHodId &&
+      String(submission.reviewerHodId) === String(req.user._id);
     const isAuthorized =
       req.user.role === 'admin' ||
+      isReviewerHod ||
       doDepartmentsMatch(req.user.department, submission.department) ||
       doDepartmentsMatch(req.user.department, submission.departmentName);
 
     if (!isAuthorized) {
       return res.status(403).json({
-        message: `Permission denied: As HOD of ${req.user.department}, you only have approval and rejection permissions for your own department's syllabus. Other department subjects are view-only.`,
+        message: `Permission denied: As HOD of ${req.user.department}, you only have approval and rejection permissions for your own department's syllabus or courses you assigned.`,
       });
     }
 
