@@ -15,12 +15,13 @@ import SyllabusDocument from '../components/SyllabusDocument';
 import {
   Printer, ArrowLeft, Eye, Edit3,
   Upload, Image, CheckCircle2, RotateCcw,
-  Send, Save, AlertCircle, Clock,
+  Send, Save, AlertCircle, Clock, Lock,
   AlignLeft, AlignCenter, AlignRight, AlignJustify,
   Type, Sliders, Bold, Download,
 } from 'lucide-react';
 import { API_URL } from '../api';
 import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
+import { doDepartmentsMatch } from '../utils/deptHelper';
 
 // Drafts are kept in this browser so a refresh does not lose work.
 const loadDraft = (key) => {
@@ -52,7 +53,7 @@ function NotFound({ message }) {
 }
 
 // The Syllabus Studio (the editor page from the reference project)
-function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnlyMode }) {
+function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnlyMode, assignedCodeParam }) {
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -69,12 +70,27 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
   const [activeTab, setActiveTab] = useState(readOnlyMode ? 'preview' : 'edit'); // 'edit', 'upload', 'preview'
   const [rawText, setRawText] = useState('');
   const [feedback, setFeedback] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [submissionStatus, setSubmissionStatus] = useState('draft');
   const [hodRemarks, setHodRemarks] = useState('');
   const [saving, setSaving] = useState(false);
   const [isReadOnly, setIsReadOnly] = useState(readOnlyMode);
   const [authorInfo, setAuthorInfo] = useState('');
+  const [lockedAssignment, setLockedAssignment] = useState(null);
+  const editorWrapperRef = useRef(null);
   const feedbackTimer = useRef(null);
+
+  const setCourseLocked = (updater) => {
+    setCourse((prev) => {
+      const next = typeof updater === 'function' ? updater(prev) : updater;
+      if (!lockedAssignment) return next;
+      return {
+        ...next,
+        code: lockedAssignment.courseCode,
+        title: lockedAssignment.courseTitle,
+      };
+    });
+  };
 
   useEffect(() => {
     if (!isReadOnly) saveDraft(storageKey, course);
@@ -149,6 +165,80 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
     feedbackTimer.current = setTimeout(() => setFeedback(''), ms);
   };
 
+  // Fetch matching HOD assignment when opened with ?code= to prefill & lock code/title
+  useEffect(() => {
+    if (!assignedCodeParam || user?.role !== 'faculty') {
+      setLockedAssignment(null);
+      return;
+    }
+    const token = localStorage.getItem('token');
+    if (!token) return;
+
+    let cancelled = false;
+    fetch(`${API_URL}/syllabus/my-assignments`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((list) => {
+        if (cancelled || !Array.isArray(list)) return;
+        const match =
+          list.find(
+            (a) =>
+              String(a.courseCode || '').trim().toUpperCase() === assignedCodeParam &&
+              Number(a.semester) === Number(sem) &&
+              a.category === type &&
+              (!a.schemeId || a.schemeId === scheme.id) &&
+              (doDepartmentsMatch(a.department, currentDept.id) ||
+                doDepartmentsMatch(a.department, currentDept.name))
+          ) ||
+          list.find(
+            (a) => String(a.courseCode || '').trim().toUpperCase() === assignedCodeParam
+          );
+
+        if (match) {
+          setLockedAssignment(match);
+          setCourse((prev) => ({
+            ...prev,
+            code: match.courseCode,
+            title: match.courseTitle,
+            ...(match.ltp ? { ltp: match.ltp } : {}),
+            ...(match.credits !== undefined && match.credits !== null
+              ? { credits: Number(match.credits) }
+              : {}),
+          }));
+        } else {
+          setLockedAssignment(null);
+          setCourse((prev) => ({
+            ...prev,
+            code: prev.code || assignedCodeParam,
+          }));
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assignedCodeParam, user?.role, sem, type, scheme.id, currentDept.id, currentDept.name]);
+
+  // Enforce read-only state on Course Code and Course Title inputs inside SyllabusEditor when locked
+  useEffect(() => {
+    if (activeTab !== 'edit' || !lockedAssignment || !editorWrapperRef.current) return;
+    const labels = editorWrapperRef.current.querySelectorAll('label');
+    labels.forEach((lbl) => {
+      const txt = lbl.textContent || '';
+      if (txt.includes('Course Code') || txt.includes('Course Title')) {
+        const input = lbl.parentElement?.querySelector('input');
+        if (input) {
+          input.readOnly = true;
+          input.setAttribute('aria-readonly', 'true');
+          input.title = 'Assigned by HOD (read-only)';
+          input.classList.add('bg-slate-200', 'text-slate-600', 'cursor-not-allowed', 'opacity-80');
+        }
+      }
+    });
+  }, [activeTab, lockedAssignment, course.code, course.title]);
+
   const handleSaveToBackend = async (submitToHOD = false) => {
     if (isReadOnly) {
       alert('This course syllabus is in read-only mode and can only be edited by its respective authoring faculty.');
@@ -158,6 +248,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
       alert('Please fill in Course Code and Course Title before submitting.');
       return;
     }
+    setSaveError('');
     setSaving(true);
     try {
       const token = localStorage.getItem('token');
@@ -184,7 +275,11 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
       });
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to save');
+      if (!res.ok) {
+        const errMsg = data.message || 'Failed to save';
+        setSaveError(errMsg);
+        return;
+      }
       setSubmissionStatus(data.submission.status);
       setHodRemarks(data.submission.hodRemarks || '');
       flash(data.message, 4000);
@@ -197,7 +292,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
         navigate(`/syllabus/${type}/${currentDept.id}/${sem}/${scheme.id}/${savedId}`, { replace: true });
       }
     } catch (err) {
-      flash(err.message, 4000);
+      setSaveError(err.message || 'Failed to save');
     } finally {
       setSaving(false);
     }
@@ -213,7 +308,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
     }
     const parsed = parseRawSyllabusText(rawText, makeBlank());
     parsed.poPsoMapping = calculatePoPsoAverages(parsed.cos);
-    setCourse(parsed);
+    setCourseLocked(parsed);
     setActiveTab('edit');
     flash('Text processed and mapped into fields successfully!', 3000);
   };
@@ -246,7 +341,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
   // Reset all fields
   const handleReset = () => {
     if (window.confirm('Clear all fields and start a fresh blank syllabus?')) {
-      setCourse(makeBlank());
+      setCourseLocked(makeBlank());
       setRawText('');
     }
   };
@@ -412,6 +507,22 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
         </div>
       )}
 
+      {lockedAssignment && (
+        <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
+          <Lock className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>
+            Assigned subject: <strong className="font-mono">{lockedAssignment.courseCode}</strong> — <strong>{lockedAssignment.courseTitle}</strong>. Course code and title are locked to your HOD&apos;s assignment.
+          </span>
+        </div>
+      )}
+
+      {saveError && (
+        <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{saveError}</span>
+        </div>
+      )}
+
       {feedback && (
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
@@ -421,7 +532,9 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
 
       {/* TAB 1: DYNAMIC AUTHORING FORM */}
       {activeTab === 'edit' && (
-        <SyllabusEditor course={course} setCourse={setCourse} onPreview={() => setActiveTab('preview')} />
+        <div ref={editorWrapperRef}>
+          <SyllabusEditor course={course} setCourse={setCourseLocked} onPreview={() => setActiveTab('preview')} />
+        </div>
       )}
 
       {/* TAB 2: IMPORT VIA UNSTRUCTURED TEXT OR FILE UPLOAD */}
@@ -653,7 +766,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
             course={course}
             footerLeft={footerLeft}
             editable={!isReadOnly}
-            onCourseChange={setCourse}
+            onCourseChange={setCourseLocked}
             formatting={formatting}
             isLastCourse={true}
           />
@@ -668,6 +781,7 @@ export default function SyllabusStudio() {
   const { category, deptId, sem, schemeId, courseId } = useParams();
   const [searchParams] = useSearchParams();
   const readOnlyMode = searchParams.get('mode') === 'view';
+  const assignedCodeParam = (searchParams.get('code') || '').trim().toUpperCase();
   const { user } = useAuth();
 
   const type = category === 'pg' ? 'pg' : 'ug';
@@ -682,7 +796,8 @@ export default function SyllabusStudio() {
   }
 
   const effectiveCourseId = courseId || 'default';
-  const storageKey = `syllabus-draft:${user?.id || 'anon'}:${type}:${deptId}:${semNum}:${schemeId}:${effectiveCourseId}`;
+  const codeSuffix = effectiveCourseId === 'new' && assignedCodeParam ? `:${assignedCodeParam}` : '';
+  const storageKey = `syllabus-draft:${user?.id || 'anon'}:${type}:${deptId}:${semNum}:${schemeId}:${effectiveCourseId}${codeSuffix}`;
 
   // key remounts the studio (and its draft) whenever the selection changes
   return (
@@ -694,6 +809,7 @@ export default function SyllabusStudio() {
       scheme={scheme}
       courseId={effectiveCourseId}
       readOnlyMode={readOnlyMode}
+      assignedCodeParam={assignedCodeParam}
       storageKey={storageKey}
     />
   );

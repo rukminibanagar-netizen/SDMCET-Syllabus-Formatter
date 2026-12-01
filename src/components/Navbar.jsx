@@ -1,12 +1,44 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { BookOpen, GraduationCap, Home, Info, HelpCircle, LogOut } from 'lucide-react';
+import { BookOpen, GraduationCap, Home, Info, HelpCircle, LogOut, ClipboardList } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { API_URL } from '../api';
 
 export default function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const [unseenCount, setUnseenCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    const token = localStorage.getItem('token');
+
+    if (user?.role === 'faculty' && token) {
+      fetch(`${API_URL}/syllabus/my-assignments`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+        .then((res) => (res.ok ? res.json() : []))
+        .then((data) => {
+          if (!cancelled && Array.isArray(data)) {
+            setUnseenCount(data.filter((a) => a.isNew).length);
+          }
+        })
+        .catch(() => {});
+    } else {
+      setUnseenCount(0);
+    }
+
+    const handleAssignmentsSeen = () => {
+      if (!cancelled) setUnseenCount(0);
+    };
+    window.addEventListener('assignments-seen', handleAssignmentsSeen);
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener('assignments-seen', handleAssignmentsSeen);
+    };
+  }, [user?.role, location.pathname]);
 
   // Hide on login & terms pages
   if (['/', '/login', '/signup', '/terms', '/admin'].includes(location.pathname)) {
@@ -47,6 +79,25 @@ export default function Navbar() {
             >
               <Home className="w-4 h-4" /> Home
             </Link>
+
+            {user?.role === 'faculty' && (
+              <Link
+                to="/home"
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${
+                  isActive('/home')
+                    ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30'
+                    : 'text-slate-300 hover:text-white hover:bg-white/10'
+                }`}
+              >
+                <ClipboardList className="w-4 h-4" />
+                <span>My Subjects</span>
+                {unseenCount > 0 && (
+                  <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white leading-none">
+                    {unseenCount}
+                  </span>
+                )}
+              </Link>
+            )}
 
             {/* UG and PG are only for faculty to author course syllabi */}
             {(!user?.role || user?.role === 'faculty') && (

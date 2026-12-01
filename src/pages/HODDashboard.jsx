@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../api';
 import { UG_DEPARTMENTS, PG_DEPARTMENTS } from '../data/departments';
-import { SCHEMES } from '../data/schemes';
+import { SCHEMES, SEMESTER_COUNT } from '../data/schemes';
 import SyllabusDocument from '../components/SyllabusDocument';
 import MergedSyllabusBook from '../components/MergedSyllabusBook';
 import { doDepartmentsMatch } from '../utils/deptHelper';
@@ -10,7 +10,8 @@ import {
   BookOpen, CheckCircle, XCircle, Clock, Send,
   FileText, Layers, AlertCircle, Eye, Check, X,
   RefreshCw, ChevronRight, BookmarkCheck, Award,
-  Users, UserCheck, Mail, GraduationCap, Download, Lock, Printer
+  Users, UserCheck, Mail, GraduationCap, Download, Lock, Printer,
+  Plus, Trash2, ClipboardList, Search
 } from 'lucide-react';
 
 const DEFAULT_COLLEGE_VISION =
@@ -87,8 +88,8 @@ export default function HODDashboard() {
   const handleDepartmentChange = (newDeptId) => {
     setSelectedDeptId(newDeptId);
     setCategory(isPgDept(newDeptId) ? 'pg' : 'ug');
-    // If the HOD navigates to another department while on faculty approvals, switch to submissions
-    if (activeTab === 'faculty' && !doDepartmentsMatch(user?.department, newDeptId)) {
+    // If the HOD navigates to another department while on faculty approvals or assign subjects, switch to submissions
+    if ((activeTab === 'faculty' || activeTab === 'assign') && !doDepartmentsMatch(user?.department, newDeptId)) {
       setActiveTab('submissions');
     }
   };
@@ -111,10 +112,29 @@ export default function HODDashboard() {
     }
   };
 
+  const handleAssignTabClick = () => {
+    setError('');
+    setActiveTab('assign');
+    if (user?.department) {
+      const allDepts = [...UG_DEPARTMENTS, ...PG_DEPARTMENTS];
+      const matched = allDepts.find(
+        (d) =>
+          doDepartmentsMatch(user.department, d.id) ||
+          doDepartmentsMatch(user.department, d.name) ||
+          doDepartmentsMatch(user.department, d.code)
+      );
+      if (matched && matched.id !== selectedDeptId) {
+        setSelectedDeptId(matched.id);
+        setCategory(isPgDept(matched.id) ? 'pg' : 'ug');
+      }
+    }
+    loadAssignments();
+  };
+
   const [selectedYear, setSelectedYear] = useState(3);
   const [selectedSem, setSelectedSem] = useState('all');
   const [selectedScheme, setSelectedScheme] = useState(SCHEMES[0]?.id || '2022');
-  const [activeTab, setActiveTab] = useState('submissions'); // 'submissions' | 'precontent' | 'merged'
+  const [activeTab, setActiveTab] = useState('submissions'); // 'submissions' | 'precontent' | 'merged' | 'faculty' | 'assign'
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -129,6 +149,28 @@ export default function HODDashboard() {
   const [pendingFaculty, setPendingFaculty] = useState([]);
   const [approvedFaculty, setApprovedFaculty] = useState([]);
   const [facultyActionLoadingId, setFacultyActionLoadingId] = useState(null);
+
+  // Subject assignment tab state (isolated from existing tabs)
+  const [assignments, setAssignments] = useState([]);
+  const [assignmentsLoading, setAssignmentsLoading] = useState(false);
+  const [assignCategory, setAssignCategory] = useState('ug');
+  const [assignSemester, setAssignSemester] = useState(5);
+  const [assignSchemeId, setAssignSchemeId] = useState(SCHEMES[0]?.id || '2022');
+  const [assignFacultyId, setAssignFacultyId] = useState('');
+  const [assignCourseRows, setAssignCourseRows] = useState([
+    { courseCode: '', courseTitle: '', ltp: '', credits: '' },
+  ]);
+  const [assignSubmitting, setAssignSubmitting] = useState(false);
+  const [assignResult, setAssignResult] = useState(null);
+  const [assignError, setAssignError] = useState('');
+  const [filterAssignSem, setFilterAssignSem] = useState('all');
+  const [filterAssignScheme, setFilterAssignScheme] = useState('all');
+  const [filterAssignSearch, setFilterAssignSearch] = useState('');
+  const [reassignModalAssignment, setReassignModalAssignment] = useState(null);
+  const [reassignFacultyId, setReassignFacultyId] = useState('');
+  const [reassignSubmitting, setReassignSubmitting] = useState(false);
+  const [reassignError, setReassignError] = useState('');
+  const [removeLoadingId, setRemoveLoadingId] = useState(null);
 
   // Generate Year-Wise PDF for ANY department: prepares Tab 3 with full year curriculum
   const handleYearPdfAction = async (e, yr) => {
@@ -285,9 +327,174 @@ export default function HODDashboard() {
     }
   };
 
+  const loadAssignments = async () => {
+    setAssignmentsLoading(true);
+    setAssignError('');
+    try {
+      const res = await fetch(`${API_URL}/syllabus/hod/assignments`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setAssignments(Array.isArray(data) ? data : []);
+      }
+    } catch {
+      setAssignError('Failed to load assigned subjects.');
+    } finally {
+      setAssignmentsLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadDepartmentData();
+    loadAssignments();
   }, [category, selectedYear, selectedSem, selectedScheme, myDept.id]);
+
+  const handleAssignCategoryChange = (newCat) => {
+    setAssignCategory(newCat);
+    const maxS = SEMESTER_COUNT[newCat] || 8;
+    if (Number(assignSemester) > maxS) {
+      setAssignSemester(1);
+    }
+  };
+
+  const handleAssignRowChange = (idx, field, value) => {
+    setAssignCourseRows((rows) =>
+      rows.map((r, i) =>
+        i === idx
+          ? { ...r, [field]: field === 'courseCode' ? value.toUpperCase() : value }
+          : r
+      )
+    );
+  };
+
+  const addAssignCourseRow = () => {
+    setAssignCourseRows((rows) => [
+      ...rows,
+      { courseCode: '', courseTitle: '', ltp: '', credits: '' },
+    ]);
+  };
+
+  const removeAssignCourseRow = (idx) => {
+    setAssignCourseRows((rows) => (rows.length <= 1 ? rows : rows.filter((_, i) => i !== idx)));
+  };
+
+  const handleAssignSubmit = async (e) => {
+    e.preventDefault();
+    setAssignError('');
+    setAssignResult(null);
+
+    if (!assignFacultyId) {
+      setAssignError('Please select a faculty member.');
+      return;
+    }
+
+    const cleanedCourses = assignCourseRows.map((r) => ({
+      courseCode: r.courseCode.trim().toUpperCase(),
+      courseTitle: r.courseTitle.trim(),
+      ltp: r.ltp.trim(),
+      credits: r.credits !== '' ? Number(r.credits) : undefined,
+    }));
+
+    if (cleanedCourses.some((c) => !c.courseCode || !c.courseTitle)) {
+      setAssignError('Every subject row requires both a Course Code and Course Title.');
+      return;
+    }
+
+    const schemeObj = SCHEMES.find((s) => s.id === assignSchemeId) || SCHEMES[0];
+    setAssignSubmitting(true);
+    try {
+      const res = await fetch(`${API_URL}/syllabus/hod/assignments`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          category: assignCategory,
+          scheme: schemeObj.label,
+          schemeId: assignSchemeId,
+          year: Math.ceil(Number(assignSemester) / 2),
+          semester: Number(assignSemester),
+          facultyId: assignFacultyId,
+          courses: cleanedCourses,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Assignment failed.');
+
+      const createdList = Array.isArray(data.created) ? data.created : [];
+      const skippedList = Array.isArray(data.skipped) ? data.skipped : [];
+      setAssignResult({ created: createdList, skipped: skippedList });
+      if (createdList.length > 0 && skippedList.length === 0) {
+        setAssignCourseRows([{ courseCode: '', courseTitle: '', ltp: '', credits: '' }]);
+      }
+      await loadAssignments();
+    } catch (err) {
+      setAssignError(err.message);
+    } finally {
+      setAssignSubmitting(false);
+    }
+  };
+
+  const openReassignModal = (assignment) => {
+    setReassignModalAssignment(assignment);
+    setReassignFacultyId('');
+    setReassignError('');
+  };
+
+  const handleConfirmReassign = async () => {
+    if (!reassignModalAssignment || !reassignFacultyId) return;
+    setReassignSubmitting(true);
+    setReassignError('');
+    try {
+      const res = await fetch(
+        `${API_URL}/syllabus/hod/assignments/${reassignModalAssignment._id}/reassign`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ facultyId: reassignFacultyId }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Reassign failed.');
+
+      setReassignModalAssignment(null);
+      setReassignFacultyId('');
+      setMessage(data.message || 'Subject reassigned successfully.');
+      await Promise.all([loadAssignments(), loadDepartmentData()]);
+    } catch (err) {
+      setReassignError(err.message);
+    } finally {
+      setReassignSubmitting(false);
+    }
+  };
+
+  const handleRemoveAssignment = async (assignment) => {
+    if (!window.confirm(`Remove assignment ${assignment.courseCode} (${assignment.courseTitle}) from ${assignment.facultyName}?`)) {
+      return;
+    }
+    setRemoveLoadingId(assignment._id);
+    setAssignError('');
+    try {
+      const res = await fetch(`${API_URL}/syllabus/hod/assignments/${assignment._id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Remove failed.');
+
+      setMessage(data.message || 'Assignment removed.');
+      await loadAssignments();
+    } catch (err) {
+      setAssignError(err.message);
+    } finally {
+      setRemoveLoadingId(null);
+    }
+  };
 
   // Handle Review (Approve or Reject course)
   const handleReviewSubmission = async (action) => {
@@ -650,6 +857,15 @@ export default function HODDashboard() {
             </span>
           )}
         </button>
+
+        <button
+          onClick={handleAssignTabClick}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-all ${activeTab === 'assign' ? 'bg-orange-600 text-white shadow' : 'text-slate-600 hover:text-slate-900'
+            }`}
+        >
+          <ClipboardList className="w-4 h-4" />
+          <span>5. Assign Subjects</span>
+        </button>
       </div>
 
       {/* TAB 1: FACULTY SUBMISSIONS TABLE */}
@@ -701,8 +917,8 @@ export default function HODDashboard() {
                   onClick={handleMergeBook}
                   disabled={merging || !isMyDepartment}
                   className={`px-4 py-2 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow transition-all ${!isMyDepartment
-                      ? 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
-                      : 'bg-slate-900 hover:bg-slate-800 cursor-pointer'
+                    ? 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
+                    : 'bg-slate-900 hover:bg-slate-800 cursor-pointer'
                     }`}
                   title={!isMyDepartment ? `Disabled: Only the ${myDept.name} HOD can compile this syllabus book.` : undefined}
                 >
@@ -986,8 +1202,8 @@ export default function HODDashboard() {
                 onClick={handleMergeBook}
                 disabled={merging || !isMyDepartment}
                 className={`px-5 py-2.5 text-white text-xs font-bold rounded-xl shadow transition-all ${!isMyDepartment
-                    ? 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
-                    : 'bg-orange-600 hover:bg-orange-700 cursor-pointer'
+                  ? 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
+                  : 'bg-orange-600 hover:bg-orange-700 cursor-pointer'
                   }`}
                 title={!isMyDepartment ? `Disabled: Only the ${myDept.name} HOD can save and compile.` : undefined}
               >
@@ -1033,8 +1249,8 @@ export default function HODDashboard() {
                 onClick={handleMergeBook}
                 disabled={merging || !isMyDepartment}
                 className={`px-4 py-2 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-colors ${!isMyDepartment
-                    ? 'bg-slate-200 text-slate-400 cursor-not-allowed opacity-60'
-                    : 'bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer'
+                  ? 'bg-slate-200 text-slate-400 cursor-not-allowed opacity-60'
+                  : 'bg-slate-100 hover:bg-slate-200 text-slate-800 cursor-pointer'
                   }`}
                 title={!isMyDepartment ? `Disabled: Only the ${myDept.name} HOD can re-compile this syllabus book.` : undefined}
               >
@@ -1047,8 +1263,8 @@ export default function HODDashboard() {
                   onClick={handleSubmitToAdmin}
                   disabled={actionLoading || !isMyDepartment}
                   className={`px-5 py-2 text-white text-xs font-bold rounded-xl shadow flex items-center gap-2 transition-all ${!isMyDepartment
-                      ? 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
-                      : 'bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 cursor-pointer'
+                    ? 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
+                    : 'bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 cursor-pointer'
                     }`}
                   title={!isMyDepartment ? `Disabled: Only the ${myDept.name} HOD can submit to Admin.` : undefined}
                 >
@@ -1084,8 +1300,8 @@ export default function HODDashboard() {
                 onClick={handleMergeBook}
                 disabled={merging || !isMyDepartment}
                 className={`px-5 py-2.5 text-white text-xs font-bold rounded-xl shadow inline-flex items-center gap-2 transition-all ${!isMyDepartment
-                    ? 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
-                    : 'bg-orange-600 hover:bg-orange-700 cursor-pointer'
+                  ? 'bg-slate-300 text-slate-500 cursor-not-allowed opacity-60'
+                  : 'bg-orange-600 hover:bg-orange-700 cursor-pointer'
                   }`}
                 title={!isMyDepartment ? `Disabled: Only the ${myDept.name} HOD can compile.` : undefined}
               >
@@ -1234,6 +1450,483 @@ export default function HODDashboard() {
                 </table>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: ASSIGN SUBJECTS */}
+      {activeTab === 'assign' && (() => {
+        const assignedCountByFaculty = assignments.reduce((acc, a) => {
+          const fid = String(a.facultyId || '');
+          if (fid) acc[fid] = (acc[fid] || 0) + 1;
+          return acc;
+        }, {});
+
+        const maxSemForForm = SEMESTER_COUNT[assignCategory] || 8;
+        const formSemOptions = Array.from({ length: maxSemForForm }, (_, i) => i + 1);
+
+        const searchLower = filterAssignSearch.trim().toLowerCase();
+        const filteredAssignments = assignments.filter((a) => {
+          if (filterAssignSem !== 'all' && Number(a.semester) !== Number(filterAssignSem)) return false;
+          if (filterAssignScheme !== 'all' && String(a.schemeId) !== String(filterAssignScheme)) return false;
+          if (searchLower) {
+            const haystack = `${a.courseCode} ${a.courseTitle} ${a.facultyName} ${a.facultyEmail}`.toLowerCase();
+            if (!haystack.includes(searchLower)) return false;
+          }
+          return true;
+        });
+
+        const groupedMap = new Map();
+        filteredAssignments.forEach((a) => {
+          const key = String(a.facultyId || a.facultyEmail || 'unknown');
+          if (!groupedMap.has(key)) {
+            groupedMap.set(key, {
+              facultyId: key,
+              facultyName: a.facultyName || 'Faculty',
+              facultyEmail: a.facultyEmail || '',
+              items: [],
+            });
+          }
+          groupedMap.get(key).items.push(a);
+        });
+        const facultyGroups = Array.from(groupedMap.values());
+
+        const statusBadge = (st) => {
+          if (st === 'approved_by_hod') {
+            return <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">Approved</span>;
+          }
+          if (st === 'submitted_to_hod') {
+            return <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">Submitted</span>;
+          }
+          if (st === 'revision_requested') {
+            return <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">Revision requested</span>;
+          }
+          if (st === 'draft') {
+            return <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800">Draft</span>;
+          }
+          return <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Not started</span>;
+        };
+
+        return (
+          <div className="space-y-6">
+            {/* Assignment Creation Form Card */}
+            <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <ClipboardList className="w-4 h-4 text-orange-600" />
+                    <span>Assign Subjects to Faculty</span>
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Assign one or more courses in <strong>{user?.department || myDept.name}</strong> to an approved faculty member.
+                  </p>
+                </div>
+              </div>
+
+              {assignError && (
+                <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{assignError}</span>
+                </div>
+              )}
+
+              {assignResult && (
+                <div className="space-y-2">
+                  {assignResult.created.length > 0 && (
+                    <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs space-y-1">
+                      <div className="font-bold flex items-center gap-1.5">
+                        <CheckCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span>Assigned {assignResult.created.length} subject(s) successfully:</span>
+                      </div>
+                      <div className="pl-5 font-mono">
+                        {assignResult.created.map((c) => `${c.courseCode} (${c.courseTitle})`).join(', ')}
+                      </div>
+                    </div>
+                  )}
+                  {assignResult.skipped.length > 0 && (
+                    <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl text-xs space-y-1">
+                      <div className="font-bold flex items-center gap-1.5">
+                        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span>Skipped {assignResult.skipped.length} subject(s):</span>
+                      </div>
+                      <ul className="list-disc pl-6 space-y-0.5">
+                        {assignResult.skipped.map((s, idx) => (
+                          <li key={idx}>
+                            <strong className="font-mono">{s.courseCode}</strong> ({s.courseTitle}): {s.reason}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <form onSubmit={handleAssignSubmit} className="space-y-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Programme</label>
+                    <select
+                      value={assignCategory}
+                      onChange={(e) => handleAssignCategoryChange(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    >
+                      <option value="ug">UG (B.E.)</option>
+                      <option value="pg">PG (M.Tech)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Semester</label>
+                    <select
+                      value={assignSemester}
+                      onChange={(e) => setAssignSemester(Number(e.target.value))}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    >
+                      {formSemOptions.map((s) => (
+                        <option key={s} value={s}>
+                          Semester {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Scheme</label>
+                    <select
+                      value={assignSchemeId}
+                      onChange={(e) => setAssignSchemeId(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    >
+                      {SCHEMES.map((sch) => (
+                        <option key={sch.id} value={sch.id}>
+                          {sch.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">Assign To Faculty</label>
+                    <select
+                      value={assignFacultyId}
+                      onChange={(e) => setAssignFacultyId(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    >
+                      <option value="">-- Select approved faculty --</option>
+                      {approvedFaculty.map((f) => (
+                        <option key={f._id} value={f._id}>
+                          {f.name} ({f.email}) — {assignedCountByFaculty[String(f._id)] || 0} assigned
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {/* Dynamic Subject Rows */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-700">Subjects to Assign</span>
+                    <button
+                      type="button"
+                      onClick={addAssignCourseRow}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-orange-600" />
+                      <span>+ Add another subject</span>
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {assignCourseRows.map((row, idx) => (
+                      <div
+                        key={idx}
+                        className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center bg-slate-50 p-3 rounded-2xl border border-slate-200"
+                      >
+                        <div className="sm:col-span-3">
+                          <input
+                            type="text"
+                            placeholder="Course Code * (e.g. 22UCSC501)"
+                            value={row.courseCode}
+                            onChange={(e) => handleAssignRowChange(idx, 'courseCode', e.target.value)}
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+                        <div className="sm:col-span-5">
+                          <input
+                            type="text"
+                            placeholder="Course Title *"
+                            value={row.courseTitle}
+                            onChange={(e) => handleAssignRowChange(idx, 'courseTitle', e.target.value)}
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <input
+                            type="text"
+                            placeholder="L-T-P (opt)"
+                            value={row.ltp}
+                            onChange={(e) => handleAssignRowChange(idx, 'ltp', e.target.value)}
+                            className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono text-center focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+                        <div className="sm:col-span-1">
+                          <input
+                            type="number"
+                            min="0"
+                            placeholder="Cr"
+                            value={row.credits}
+                            onChange={(e) => handleAssignRowChange(idx, 'credits', e.target.value)}
+                            className="w-full px-2 py-2 bg-white border border-slate-200 rounded-xl text-xs text-center font-bold focus:outline-none focus:ring-2 focus:ring-orange-500"
+                          />
+                        </div>
+                        <div className="sm:col-span-1 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => removeAssignCourseRow(idx)}
+                            disabled={assignCourseRows.length <= 1}
+                            title="Remove subject row"
+                            className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={assignSubmitting || approvedFaculty.length === 0}
+                    className="px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {assignSubmitting ? 'Assigning...' : 'Assign'}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            {/* Assigned Subjects Table Grouped by Faculty */}
+            <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+              <div className="p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-50/50">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Assigned Subjects ({filteredAssignments.length})
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Grouped by faculty member with live syllabus progress.
+                  </p>
+                </div>
+
+                {/* Filters */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={filterAssignSem}
+                    onChange={(e) => setFilterAssignSem(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700"
+                  >
+                    <option value="all">All Semesters</option>
+                    {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+                      <option key={s} value={String(s)}>Semester {s}</option>
+                    ))}
+                  </select>
+
+                  <select
+                    value={filterAssignScheme}
+                    onChange={(e) => setFilterAssignScheme(e.target.value)}
+                    className="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700"
+                  >
+                    <option value="all">All Schemes</option>
+                    {SCHEMES.map((sch) => (
+                      <option key={sch.id} value={sch.id}>{sch.label}</option>
+                    ))}
+                  </select>
+
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Search code, title or faculty..."
+                      value={filterAssignSearch}
+                      onChange={(e) => setFilterAssignSearch(e.target.value)}
+                      className="pl-8 pr-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {assignmentsLoading ? (
+                <div className="p-8 text-center text-xs text-slate-500">Loading assigned subjects...</div>
+              ) : facultyGroups.length === 0 ? (
+                <div className="p-10 text-center text-xs text-slate-500 space-y-1">
+                  <ClipboardList className="w-7 h-7 text-slate-300 mx-auto mb-1" />
+                  <p className="font-bold text-slate-700">No subjects assigned yet.</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-200">
+                  {facultyGroups.map((grp) => (
+                    <div key={grp.facultyId}>
+                      <div className="px-5 py-3 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-extrabold text-slate-900">{grp.facultyName}</span>
+                          {grp.facultyEmail && (
+                            <span className="text-[11px] font-mono text-slate-500">({grp.facultyEmail})</span>
+                          )}
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800">
+                          {grp.items.length} Subject{grp.items.length !== 1 ? 's' : ''}
+                        </span>
+                      </div>
+
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs text-slate-700">
+                          <thead className="bg-white border-b border-slate-100 font-bold text-slate-400 uppercase tracking-wider text-[10px]">
+                            <tr>
+                              <th className="px-5 py-2.5">Subject Code & Title</th>
+                              <th className="px-4 py-2.5">Semester</th>
+                              <th className="px-4 py-2.5">Scheme</th>
+                              <th className="px-4 py-2.5">Status</th>
+                              <th className="px-5 py-2.5 text-right">Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {grp.items.map((a) => {
+                              const canReassign = ['not_started', 'draft', 'revision_requested'].includes(a.status);
+                              const canRemove = a.status === 'not_started';
+                              return (
+                                <tr key={a._id} className="hover:bg-slate-50/50 transition-colors">
+                                  <td className="px-5 py-3">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <span className="font-mono font-bold text-orange-700">{a.courseCode}</span>
+                                      <span className="font-bold text-slate-900">{a.courseTitle}</span>
+                                    </div>
+                                    {(a.ltp || a.credits !== undefined) && (
+                                      <div className="text-[11px] text-slate-400 mt-0.5">
+                                        {a.ltp ? `L-T-P: ${a.ltp}` : ''}
+                                        {a.ltp && a.credits !== undefined ? ' • ' : ''}
+                                        {a.credits !== undefined ? `Credits: ${a.credits}` : ''}
+                                      </div>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3 font-semibold text-slate-700">
+                                    Sem {a.semester} ({(a.category || 'ug').toUpperCase()})
+                                  </td>
+                                  <td className="px-4 py-3 text-slate-600">{a.scheme || a.schemeId}</td>
+                                  <td className="px-4 py-3">{statusBadge(a.status)}</td>
+                                  <td className="px-5 py-3 text-right space-x-2">
+                                    <button
+                                      type="button"
+                                      onClick={() => openReassignModal(a)}
+                                      disabled={!canReassign}
+                                      title={canReassign ? 'Reassign subject to another faculty' : 'Cannot reassign after submission to HOD'}
+                                      className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      Reassign
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveAssignment(a)}
+                                      disabled={!canRemove || removeLoadingId === a._id}
+                                      title={canRemove ? 'Remove assignment' : 'Faculty already started; reassign instead.'}
+                                      className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                    >
+                                      {removeLoadingId === a._id ? 'Removing...' : 'Remove'}
+                                    </button>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* REASSIGN SUBJECT MODAL */}
+      {reassignModalAssignment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
+          <div className="bg-white rounded-3xl border border-slate-200 max-w-md w-full shadow-2xl overflow-hidden">
+            <div className="p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div>
+                <span className="font-mono text-xs font-bold text-orange-600">
+                  {reassignModalAssignment.courseCode}
+                </span>
+                <h3 className="text-base font-extrabold text-slate-900">Reassign Subject</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => !reassignSubmitting && setReassignModalAssignment(null)}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-xl cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 space-y-1">
+                <div className="font-bold text-slate-900">{reassignModalAssignment.courseTitle}</div>
+                <div className="text-slate-500">
+                  Current Faculty: <strong>{reassignModalAssignment.facultyName}</strong>
+                </div>
+                {reassignModalAssignment.status !== 'not_started' && (
+                  <div className="text-amber-700 font-semibold">
+                    Note: Existing {reassignModalAssignment.status.replace('_', ' ')} syllabus will be transferred to the new faculty.
+                  </div>
+                )}
+              </div>
+
+              {reassignError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{reassignError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">New Faculty Member</label>
+                <select
+                  value={reassignFacultyId}
+                  onChange={(e) => setReassignFacultyId(e.target.value)}
+                  disabled={reassignSubmitting}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                >
+                  <option value="">-- Select faculty --</option>
+                  {approvedFaculty
+                    .filter((f) => String(f._id) !== String(reassignModalAssignment.facultyId))
+                    .map((f) => (
+                      <option key={f._id} value={f._id}>
+                        {f.name} ({f.email})
+                      </option>
+                    ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setReassignModalAssignment(null)}
+                disabled={reassignSubmitting}
+                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmReassign}
+                disabled={reassignSubmitting || !reassignFacultyId}
+                className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                {reassignSubmitting ? 'Reassigning...' : 'Confirm'}
+              </button>
+            </div>
           </div>
         </div>
       )}

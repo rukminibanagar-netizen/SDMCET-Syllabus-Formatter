@@ -1,11 +1,63 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const SyllabusSubmission = require('../models/SyllabusSubmission');
 const DepartmentBook = require('../models/DepartmentBook');
+const CourseAssignment = require('../models/CourseAssignment');
 const User = require('../models/User');
 const { requireAuth, requireHOD, requireAdmin } = require('../middleware/auth');
-const { doDepartmentsMatch } = require('../utils/deptHelper');
+const { ALL_DEPARTMENTS, doDepartmentsMatch } = require('../utils/deptHelper');
 
 const router = express.Router();
+
+function resolveCanonicalDepartment(rawDept, category = 'ug') {
+  const input = String(rawDept || '').trim();
+  if (!input) return { id: '', name: '' };
+
+  const catList = ALL_DEPARTMENTS.filter((d) =>
+    category === 'pg' ? d.id.startsWith('pg-') : !d.id.startsWith('pg-')
+  );
+
+  const matchInCat = catList.find(
+    (d) =>
+      doDepartmentsMatch(d.id, input) ||
+      doDepartmentsMatch(d.name, input) ||
+      doDepartmentsMatch(d.code, input)
+  );
+  if (matchInCat) return { id: matchInCat.id, name: matchInCat.name };
+
+  const matchAny = ALL_DEPARTMENTS.find(
+    (d) =>
+      doDepartmentsMatch(d.id, input) ||
+      doDepartmentsMatch(d.name, input) ||
+      doDepartmentsMatch(d.code, input)
+  );
+  if (matchAny) return { id: matchAny.id, name: matchAny.name };
+
+  return { id: input.toLowerCase(), name: input };
+}
+
+function findMatchingSubmissionForAssignment(assignment, submissions) {
+  const targetCode = String(assignment.courseCode || '').trim().toUpperCase();
+  const targetSem = Number(assignment.semester);
+  const targetFacultyId = String(assignment.facultyId);
+  const targetSchemeId = String(assignment.schemeId || '');
+
+  const matches = submissions.filter((sub) => {
+    if (Number(sub.semester) !== targetSem) return false;
+    if (String(sub.courseCode || '').trim().toUpperCase() !== targetCode) return false;
+    if (String(sub.facultyId?._id || sub.facultyId) !== targetFacultyId) return false;
+    const subScheme = String(sub.schemeId || '');
+    if (subScheme && targetSchemeId && subScheme !== targetSchemeId) return false;
+    return (
+      doDepartmentsMatch(sub.department, assignment.department) ||
+      doDepartmentsMatch(sub.departmentName, assignment.department) ||
+      (assignment.departmentName && doDepartmentsMatch(sub.department, assignment.departmentName))
+    );
+  });
+
+  if (matches.length === 0) return null;
+  return matches.find((m) => String(m.schemeId || '') === targetSchemeId) || matches[0];
+}
 
 // -------------------------------------------------------------
 // FACULTY ENDPOINTS
@@ -66,6 +118,46 @@ router.post('/save', requireAuth, async (req, res) => {
       });
     }
 
+    let finalCourseCode = trimmedCode;
+    let finalCourseTitle = courseTitle || 'Untitled Course';
+    let finalSyllabusData = syllabusData;
+
+    // Assignment enforcement: a faculty creating a NEW submission must have an HOD assignment
+    if (!submission && req.user.role === 'faculty') {
+      const upperCode = trimmedCode.toUpperCase();
+      const assignFilter = {
+        facultyId: req.user._id,
+        category,
+        semester: Number(semester),
+        courseCode: upperCode,
+      };
+      if (schemeId) {
+        assignFilter.schemeId = schemeId;
+      }
+
+      const candidateAssignments = await CourseAssignment.find(assignFilter);
+      const matchedAssignment = candidateAssignments.find(
+        (a) =>
+          doDepartmentsMatch(a.department, department) ||
+          doDepartmentsMatch(a.departmentName, department) ||
+          (departmentName && doDepartmentsMatch(a.department, departmentName))
+      );
+
+      if (!matchedAssignment) {
+        return res.status(403).json({
+          message: 'This subject is not assigned to you. Only your HOD can assign subjects.',
+        });
+      }
+
+      finalCourseCode = matchedAssignment.courseCode;
+      finalCourseTitle = matchedAssignment.courseTitle;
+      finalSyllabusData = {
+        ...syllabusData,
+        code: matchedAssignment.courseCode,
+        title: matchedAssignment.courseTitle,
+      };
+    }
+
     const newStatus = submitToHOD ? 'submitted_to_hod' : submission?.status === 'revision_requested' ? 'revision_requested' : 'draft';
 
     if (submission) {
@@ -92,12 +184,12 @@ router.post('/save', requireAuth, async (req, res) => {
         schemeId,
         year,
         semester,
-        courseCode: trimmedCode,
-        courseTitle: courseTitle || 'Untitled Course',
+        courseCode: finalCourseCode,
+        courseTitle: finalCourseTitle,
         facultyId: req.user._id,
         facultyName: req.user.name,
         facultyEmail: req.user.email,
-        syllabusData,
+        syllabusData: finalSyllabusData,
         status: newStatus,
         submittedAt: submitToHOD ? new Date() : null,
       });
@@ -207,8 +299,416 @@ router.get('/get-course', requireAuth, async (req, res) => {
 });
 
 // -------------------------------------------------------------
+// FACULTY ASSIGNMENT ENDPOINTS (Requires role 'faculty')
+// -------------------------------------------------------------
+
+// GET /api/syllabus/my-assignments - Logged-in faculty's HOD-assigned subjects
+router.get('/my-assignments', requireAuth, async (req, res) => {
+  try {
+    if (req.user.role !== 'faculty') {
+      return res.status(403).json({ message: 'Faculty access required.' });
+    }
+
+    const [assignments, mySubmissions] = await Promise.all([
+      CourseAssignment.find({ facultyId: req.user._id }).sort({ createdAt: -1 }),
+      SyllabusSubmission.find({ facultyId: req.user._id }),
+    ]);
+
+    const enriched = assignments.map((a) => {
+      const sub = findMatchingSubmissionForAssignment(a, mySubmissions);
+      return {
+        ...a.toObject(),
+        status: sub ? sub.status : 'not_started',
+        submissionId: sub ? sub._id : null,
+        isNew: !a.seenByFaculty,
+      };
+    });
+
+    res.json(enriched);
+  } catch (err) {
+    console.error('Error fetching faculty assignments:', err);
+    res.status(500).json({ message: 'Error loading assigned subjects.' });
+  }
+});
+
+// PATCH /api/syllabus/my-assignments/seen - Mark all faculty's assignments as seen
+router.patch('/my-assignments/seen', requireAuth, async (req, res) => {
+  try {
+    if (req.user.role !== 'faculty') {
+      return res.status(403).json({ message: 'Faculty access required.' });
+    }
+
+    await CourseAssignment.updateMany(
+      { facultyId: req.user._id, seenByFaculty: false },
+      { $set: { seenByFaculty: true } }
+    );
+
+    res.json({ success: true, message: 'Assignments marked as seen.' });
+  } catch (err) {
+    console.error('Error marking assignments as seen:', err);
+    res.status(500).json({ message: 'Error updating assignment status.' });
+  }
+});
+
+// -------------------------------------------------------------
 // HOD ENDPOINTS (Requires role 'hod')
 // -------------------------------------------------------------
+
+// GET /api/syllabus/hod/assignments - All subject assignments in HOD's department
+router.get('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const dept = req.user.department;
+    if (!dept && req.user.role !== 'admin') {
+      return res.json([]);
+    }
+
+    const { category, semester, schemeId } = req.query;
+    const filter = {};
+    if (category && category !== 'all') filter.category = category;
+    if (semester && semester !== 'all' && !isNaN(Number(semester))) {
+      filter.semester = Number(semester);
+    }
+    if (schemeId && schemeId !== 'all') filter.schemeId = schemeId;
+
+    const allAssignments = await CourseAssignment.find(filter).sort({ semester: 1, courseCode: 1 });
+    const deptAssignments =
+      req.user.role === 'admin'
+        ? allAssignments
+        : allAssignments.filter(
+            (a) =>
+              doDepartmentsMatch(dept, a.department) ||
+              doDepartmentsMatch(dept, a.departmentName)
+          );
+
+    if (deptAssignments.length === 0) {
+      return res.json([]);
+    }
+
+    const facultyIds = Array.from(new Set(deptAssignments.map((a) => String(a.facultyId))));
+    const semesters = Array.from(new Set(deptAssignments.map((a) => Number(a.semester))));
+
+    const candidateSubs = await SyllabusSubmission.find({
+      facultyId: { $in: facultyIds },
+      semester: { $in: semesters },
+    }).select('_id department departmentName semester schemeId courseCode facultyId status');
+
+    const enriched = deptAssignments.map((a) => {
+      const sub = findMatchingSubmissionForAssignment(a, candidateSubs);
+      return {
+        ...a.toObject(),
+        status: sub ? sub.status : 'not_started',
+        submissionId: sub ? sub._id : null,
+      };
+    });
+
+    res.json(enriched);
+  } catch (err) {
+    console.error('Error loading HOD assignments:', err);
+    res.status(500).json({ message: 'Error loading department course assignments.' });
+  }
+});
+
+// POST /api/syllabus/hod/assignments - Assign one or more subjects to one approved faculty
+router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const {
+      category = 'ug',
+      department: reqDept,
+      scheme,
+      schemeId,
+      year,
+      semester,
+      facultyId,
+      courses,
+    } = req.body || {};
+
+    const cat = category === 'pg' ? 'pg' : 'ug';
+    const semNum = Number(semester);
+    const maxSem = cat === 'pg' ? 4 : 8;
+    if (!Number.isInteger(semNum) || semNum < 1 || semNum > maxSem) {
+      return res.status(400).json({ message: `Semester must be between 1 and ${maxSem} for ${cat.toUpperCase()}.` });
+    }
+
+    const normSchemeId = String(schemeId || '').trim();
+    const normScheme = String(scheme || (normSchemeId ? `${normSchemeId} Scheme` : '2022 Scheme')).trim();
+    if (!normScheme) {
+      return res.status(400).json({ message: 'Scheme is required.' });
+    }
+
+    if (!facultyId || !mongoose.Types.ObjectId.isValid(facultyId)) {
+      return res.status(400).json({ message: 'Valid facultyId is required.' });
+    }
+
+    if (!Array.isArray(courses) || courses.length === 0) {
+      return res.status(400).json({ message: 'At least one course is required.' });
+    }
+
+    const normalizedCourses = [];
+    const seenCodes = new Set();
+    for (const row of courses) {
+      const courseCode = String(row?.courseCode || '').trim().toUpperCase();
+      const courseTitle = String(row?.courseTitle || '').trim();
+      if (!courseCode || !courseTitle) {
+        return res.status(400).json({ message: 'Every subject row must include both courseCode and courseTitle.' });
+      }
+      if (seenCodes.has(courseCode)) {
+        return res.status(400).json({ message: `Duplicate course code in request: ${courseCode}.` });
+      }
+      seenCodes.add(courseCode);
+
+      const rawCredits = row?.credits;
+      const parsedCredits =
+        rawCredits !== undefined && rawCredits !== '' && rawCredits !== null && !isNaN(Number(rawCredits))
+          ? Number(rawCredits)
+          : undefined;
+
+      normalizedCourses.push({
+        courseCode,
+        courseTitle,
+        ltp: row?.ltp !== undefined ? String(row.ltp).trim() : '',
+        credits: parsedCredits,
+      });
+    }
+
+    const faculty = await User.findById(facultyId);
+    if (!faculty) {
+      return res.status(400).json({ message: 'Selected faculty account not found.' });
+    }
+    if (faculty.role !== 'faculty') {
+      return res.status(400).json({ message: 'Subjects can only be assigned to accounts with faculty role.' });
+    }
+    if (faculty.status !== 'approved') {
+      return res.status(400).json({ message: 'Selected faculty account is not approved yet.' });
+    }
+
+    if (
+      req.user.role !== 'admin' &&
+      !doDepartmentsMatch(req.user.department, faculty.department)
+    ) {
+      return res.status(400).json({
+        message: `Faculty member belongs to "${faculty.department || 'another department'}", not "${req.user.department}".`,
+      });
+    }
+
+    if (
+      reqDept &&
+      req.user.role !== 'admin' &&
+      !doDepartmentsMatch(req.user.department, reqDept)
+    ) {
+      return res.status(403).json({
+        message: `Permission denied: As HOD of ${req.user.department}, you can only assign subjects for your own department.`,
+      });
+    }
+
+    const resolvedDept = resolveCanonicalDepartment(
+      reqDept || faculty.department || req.user.department,
+      cat
+    );
+
+    const existingList = await CourseAssignment.find({
+      category: cat,
+      schemeId: normSchemeId,
+      semester: semNum,
+      courseCode: { $in: Array.from(seenCodes) },
+    });
+
+    const created = [];
+    const skipped = [];
+
+    for (const c of normalizedCourses) {
+      const existing = existingList.find(
+        (ex) =>
+          ex.courseCode === c.courseCode &&
+          (doDepartmentsMatch(ex.department, resolvedDept.id) ||
+            doDepartmentsMatch(ex.departmentName, resolvedDept.id))
+      );
+
+      if (existing) {
+        skipped.push({
+          courseCode: c.courseCode,
+          courseTitle: c.courseTitle,
+          reason: `already assigned to ${existing.facultyName || 'another faculty'}; use Reassign`,
+        });
+        continue;
+      }
+
+      try {
+        const createdDoc = await CourseAssignment.create({
+          category: cat,
+          department: resolvedDept.id,
+          departmentName: resolvedDept.name || resolvedDept.id,
+          scheme: normScheme,
+          schemeId: normSchemeId,
+          year: Number(year) || Math.ceil(semNum / 2),
+          semester: semNum,
+          courseCode: c.courseCode,
+          courseTitle: c.courseTitle,
+          ltp: c.ltp,
+          credits: c.credits,
+          facultyId: faculty._id,
+          facultyName: faculty.name,
+          facultyEmail: faculty.email,
+          assignedBy: req.user._id,
+          assignedByName: req.user.name,
+          seenByFaculty: false,
+        });
+        created.push(createdDoc);
+      } catch (insertErr) {
+        if (insertErr?.code === 11000) {
+          const dup = await CourseAssignment.findOne({
+            department: resolvedDept.id,
+            category: cat,
+            schemeId: normSchemeId,
+            semester: semNum,
+            courseCode: c.courseCode,
+          });
+          skipped.push({
+            courseCode: c.courseCode,
+            courseTitle: c.courseTitle,
+            reason: `already assigned to ${dup?.facultyName || 'another faculty'}; use Reassign`,
+          });
+        } else {
+          throw insertErr;
+        }
+      }
+    }
+
+    res.json({ created, skipped });
+  } catch (err) {
+    console.error('Error assigning subjects:', err);
+    res.status(500).json({ message: err.message || 'Error assigning subjects.' });
+  }
+});
+
+// PATCH /api/syllabus/hod/assignments/:id/reassign - Reassign an unsubmitted/draft/revision subject
+router.patch('/hod/assignments/:id/reassign', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { facultyId } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid assignment ID.' });
+    }
+    if (!facultyId || !mongoose.Types.ObjectId.isValid(facultyId)) {
+      return res.status(400).json({ message: 'Valid facultyId is required.' });
+    }
+
+    const assignment = await CourseAssignment.findById(id);
+    if (!assignment) {
+      return res.status(404).json({ message: 'Assignment not found.' });
+    }
+
+    const isAuthorized =
+      req.user.role === 'admin' ||
+      doDepartmentsMatch(req.user.department, assignment.department) ||
+      doDepartmentsMatch(req.user.department, assignment.departmentName);
+    if (!isAuthorized) {
+      return res.status(403).json({
+        message: `Permission denied: As HOD of ${req.user.department}, you can only reassign subjects in your own department.`,
+      });
+    }
+
+    const newFaculty = await User.findById(facultyId);
+    if (!newFaculty) {
+      return res.status(400).json({ message: 'Selected faculty account not found.' });
+    }
+    if (newFaculty.role !== 'faculty') {
+      return res.status(400).json({ message: 'Subjects can only be assigned to approved faculty accounts.' });
+    }
+    if (newFaculty.status !== 'approved') {
+      return res.status(400).json({ message: 'Selected faculty account is not approved yet.' });
+    }
+    if (
+      req.user.role !== 'admin' &&
+      !doDepartmentsMatch(req.user.department, newFaculty.department)
+    ) {
+      return res.status(400).json({
+        message: `Faculty member belongs to "${newFaculty.department || 'another department'}", not "${req.user.department}".`,
+      });
+    }
+
+    const candidateSubs = await SyllabusSubmission.find({
+      facultyId: assignment.facultyId,
+      semester: assignment.semester,
+    });
+    const submission = findMatchingSubmissionForAssignment(assignment, candidateSubs);
+
+    if (submission && !['draft', 'revision_requested'].includes(submission.status)) {
+      return res.status(409).json({
+        message: `Cannot reassign: faculty already submitted this syllabus (${submission.status}).`,
+      });
+    }
+
+    if (submission) {
+      submission.facultyId = newFaculty._id;
+      submission.facultyName = newFaculty.name;
+      submission.facultyEmail = newFaculty.email;
+      await submission.save();
+    }
+
+    assignment.facultyId = newFaculty._id;
+    assignment.facultyName = newFaculty.name;
+    assignment.facultyEmail = newFaculty.email;
+    assignment.seenByFaculty = false;
+    await assignment.save();
+
+    res.json({
+      success: true,
+      assignment: {
+        ...assignment.toObject(),
+        status: submission ? submission.status : 'not_started',
+        submissionId: submission ? submission._id : null,
+      },
+      message: `Subject ${assignment.courseCode} reassigned to ${newFaculty.name}.`,
+    });
+  } catch (err) {
+    console.error('Error reassigning assignment:', err);
+    res.status(500).json({ message: err.message || 'Error reassigning subject.' });
+  }
+});
+
+// DELETE /api/syllabus/hod/assignments/:id - Remove assignment only if faculty has not started
+router.delete('/hod/assignments/:id', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid assignment ID.' });
+    }
+
+    const assignment = await CourseAssignment.findById(id);
+    if (!assignment) {
+      return res.status(404).json({ message: 'Assignment not found.' });
+    }
+
+    const isAuthorized =
+      req.user.role === 'admin' ||
+      doDepartmentsMatch(req.user.department, assignment.department) ||
+      doDepartmentsMatch(req.user.department, assignment.departmentName);
+    if (!isAuthorized) {
+      return res.status(403).json({
+        message: `Permission denied: As HOD of ${req.user.department}, you can only remove assignments in your own department.`,
+      });
+    }
+
+    const candidateSubs = await SyllabusSubmission.find({
+      facultyId: assignment.facultyId,
+      semester: assignment.semester,
+    });
+    const submission = findMatchingSubmissionForAssignment(assignment, candidateSubs);
+
+    if (submission) {
+      return res.status(409).json({
+        message: 'Faculty already started; reassign instead.',
+      });
+    }
+
+    await CourseAssignment.findByIdAndDelete(id);
+    res.json({ success: true, message: `Assignment ${assignment.courseCode} removed.` });
+  } catch (err) {
+    console.error('Error deleting assignment:', err);
+    res.status(500).json({ message: err.message || 'Error removing assignment.' });
+  }
+});
 
 // GET /api/syllabus/hod/faculty-requests - Pending faculty signup requests for HOD's department ONLY
 router.get('/hod/faculty-requests', requireAuth, requireHOD, async (req, res) => {
