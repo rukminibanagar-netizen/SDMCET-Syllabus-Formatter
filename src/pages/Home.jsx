@@ -256,6 +256,13 @@ export default function Home() {
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.cls}`}>
                             {badge.text}
                           </span>
+                          {(a.isCrossDepartment ||
+                            a.isCommon ||
+                            (user?.department && !doDepartmentsMatch(user.department, a.department))) && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/40">
+                              Dept: {a.teachingDeptCode || matchedDept?.code || String(a.ownerDepartment || a.department || '').toUpperCase()}
+                            </span>
+                          )}
                           {a.isNew && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-500 text-white">
                               New

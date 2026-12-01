@@ -43,6 +43,7 @@ const syllabusSubmissionSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    reviewerHodId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

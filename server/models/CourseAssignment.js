@@ -39,6 +39,9 @@ const courseAssignmentSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    facultyDepartment: { type: String, trim: true, default: '' },
+    isCrossDepartment: { type: Boolean, default: false },
+    reviewerHodId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }
 );

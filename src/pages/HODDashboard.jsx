@@ -236,6 +236,11 @@ export default function HODDashboard() {
   const [reassignSubmitting, setReassignSubmitting] = useState(false);
   const [reassignError, setReassignError] = useState('');
   const [removeLoadingId, setRemoveLoadingId] = useState(null);
+  const [includeOtherDeptFaculty, setIncludeOtherDeptFaculty] = useState(false);
+  const [allApprovedFaculty, setAllApprovedFaculty] = useState([]);
+  const [allApprovedLoading, setAllApprovedLoading] = useState(false);
+  const [outgoingAssignments, setOutgoingAssignments] = useState([]);
+  const [reassignIncludeOtherDept, setReassignIncludeOtherDept] = useState(false);
 
   // Generate Year-Wise PDF for ANY department: prepares Tab 3 with full year curriculum
   const handleYearPdfAction = async (e, yr) => {
@@ -427,16 +432,45 @@ export default function HODDashboard() {
     }
   };
 
-  const loadAssignments = async () => {
-    setAssignmentsLoading(true);
-    setAssignError('');
+  const loadAllApprovedFaculty = async () => {
+    setAllApprovedLoading(true);
     try {
-      const res = await fetch(`${API_URL}/syllabus/hod/assignments`, {
+      const res = await fetch(`${API_URL}/syllabus/hod/approved-faculty?includeAll=true`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();
+        setAllApprovedFaculty(Array.isArray(data) ? data : []);
+      }
+    } catch {
+      // keep existing approvedFaculty fallback
+    } finally {
+      setAllApprovedLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if ((includeOtherDeptFaculty || reassignIncludeOtherDept) && allApprovedFaculty.length === 0) {
+      loadAllApprovedFaculty();
+    }
+  }, [includeOtherDeptFaculty, reassignIncludeOtherDept]);
+
+  const loadAssignments = async () => {
+    setAssignmentsLoading(true);
+    setAssignError('');
+    try {
+      const authHeader = { Authorization: `Bearer ${token}` };
+      const [res, outRes] = await Promise.all([
+        fetch(`${API_URL}/syllabus/hod/assignments`, { headers: authHeader }),
+        fetch(`${API_URL}/syllabus/hod/outgoing-assignments`, { headers: authHeader }),
+      ]);
+      if (res.ok) {
+        const data = await res.json();
         setAssignments(Array.isArray(data) ? data : []);
+      }
+      if (outRes.ok) {
+        const outData = await outRes.json();
+        setOutgoingAssignments(Array.isArray(outData) ? outData : []);
       }
     } catch {
       setAssignError('Failed to load assigned subjects.');
@@ -598,6 +632,7 @@ export default function HODDashboard() {
           year: Math.ceil(Number(assignSemester) / 2),
           semester: Number(assignSemester),
           facultyId: assignFacultyId,
+          allowOtherDepartment: includeOtherDeptFaculty,
           courses: cleanedCourses,
         }),
       });
@@ -622,6 +657,7 @@ export default function HODDashboard() {
     setReassignModalAssignment(assignment);
     setReassignFacultyId('');
     setReassignError('');
+    setReassignIncludeOtherDept(Boolean(assignment.isCrossDepartment));
   };
 
   const handleConfirmReassign = async () => {
@@ -637,7 +673,10 @@ export default function HODDashboard() {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ facultyId: reassignFacultyId }),
+          body: JSON.stringify({
+            facultyId: reassignFacultyId,
+            allowOtherDepartment: reassignIncludeOtherDept,
+          }),
         }
       );
       const data = await res.json();
@@ -680,11 +719,14 @@ export default function HODDashboard() {
   // Handle Review (Approve or Reject course)
   const handleReviewSubmission = async (action) => {
     if (!reviewModalCourse) return;
+    const currentUserId = user?.id || user?._id;
     const isCourseMyDept =
       user?.role === 'admin' ||
-      doDepartmentsMatch(user?.department, reviewModalCourse.department) ||
-      doDepartmentsMatch(user?.department, reviewModalCourse.departmentName) ||
-      isMyDepartment;
+      (reviewModalCourse.reviewerHodId
+        ? Boolean(currentUserId) && String(reviewModalCourse.reviewerHodId) === String(currentUserId)
+        : doDepartmentsMatch(user?.department, reviewModalCourse.department) ||
+          doDepartmentsMatch(user?.department, reviewModalCourse.departmentName) ||
+          isMyDepartment);
 
     if (!isCourseMyDept) {
       setError(`Permission denied: You can only review and action courses in ${user?.department || 'your own department'}.`);
@@ -1439,11 +1481,14 @@ export default function HODDashboard() {
                                   <span>Print PDF</span>
                                 </a>
                                 {(() => {
+                                  const currentUserId = user?.id || user?._id;
                                   const isCourseMyDept =
                                     user?.role === 'admin' ||
-                                    doDepartmentsMatch(user?.department, sub.department) ||
-                                    doDepartmentsMatch(user?.department, sub.departmentName) ||
-                                    isMyDepartment;
+                                    (sub.reviewerHodId
+                                      ? Boolean(currentUserId) && String(sub.reviewerHodId) === String(currentUserId)
+                                      : doDepartmentsMatch(user?.department, sub.department) ||
+                                        doDepartmentsMatch(user?.department, sub.departmentName) ||
+                                        isMyDepartment);
 
                                   if (isCourseMyDept) {
                                     return (
@@ -2085,12 +2130,35 @@ export default function HODDashboard() {
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
                     >
                       <option value="">-- Select approved faculty --</option>
-                      {approvedFaculty.map((f) => (
-                        <option key={f._id} value={f._id}>
-                          {f.name} ({f.email}) — {assignedCountByFaculty[String(f._id)] || 0} assigned
-                        </option>
-                      ))}
+                      {(includeOtherDeptFaculty ? allApprovedFaculty : approvedFaculty).map((f) => {
+                        const isOtherDept =
+                          user?.department && !doDepartmentsMatch(user.department, f.department);
+                        return (
+                          <option key={f._id} value={f._id}>
+                            {f.name} ({f.email})
+                            {isOtherDept ? ` • [${f.department}]` : ''} — {assignedCountByFaculty[String(f._id)] || 0} assigned
+                          </option>
+                        );
+                      })}
                     </select>
+                    <label className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={includeOtherDeptFaculty}
+                        onChange={(e) => {
+                          setIncludeOtherDeptFaculty(e.target.checked);
+                          if (!e.target.checked && assignFacultyId) {
+                            const stillHome = approvedFaculty.some((f) => String(f._id) === String(assignFacultyId));
+                            if (!stillHome) setAssignFacultyId('');
+                          }
+                        }}
+                        className="rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
+                      />
+                      <span>Include faculty from other departments</span>
+                    </label>
+                    {includeOtherDeptFaculty && allApprovedLoading && (
+                      <div className="text-[10px] text-slate-400 mt-0.5">Loading faculty across departments...</div>
+                    )}
                   </div>
                 </div>
 
@@ -2409,6 +2477,11 @@ export default function HODDashboard() {
                                         Common • Applies to: {(a.appliesTo || []).map((d) => d.toUpperCase()).join(', ')}
                                       </div>
                                     )}
+                                    {a.isCrossDepartment && (
+                                      <div className="text-[11px] text-indigo-700 mt-0.5">
+                                        Cross-Department • Faculty home dept: {a.facultyDepartment || 'Other'}
+                                      </div>
+                                    )}
                                   </td>
                                   <td className="px-4 py-3 font-semibold text-slate-700">
                                     Sem {a.semester} ({(a.category || 'ug').toUpperCase()})
@@ -2443,6 +2516,61 @@ export default function HODDashboard() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+
+            {/* Read-only FYI: Home faculty teaching subjects for other departments */}
+            <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+              <div className="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Your faculty teaching other departments ({outgoingAssignments.length})
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Read-only FYI visibility. The receiving department's HOD reviews and approves these syllabi.
+                  </p>
+                </div>
+              </div>
+
+              {outgoingAssignments.length === 0 ? (
+                <div className="p-6 text-center text-xs text-slate-500">
+                  None of your department faculty are currently assigned to teach subjects for other departments.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs text-slate-700">
+                    <thead className="bg-white border-b border-slate-100 font-bold text-slate-400 uppercase tracking-wider text-[10px]">
+                      <tr>
+                        <th className="px-5 py-2.5">Faculty</th>
+                        <th className="px-4 py-2.5">Subject Code & Title</th>
+                        <th className="px-4 py-2.5">Teaching For</th>
+                        <th className="px-4 py-2.5">Semester & Scheme</th>
+                        <th className="px-5 py-2.5 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {outgoingAssignments.map((oa) => (
+                        <tr key={oa._id} className="hover:bg-slate-50/50 transition-colors">
+                          <td className="px-5 py-3">
+                            <div className="font-bold text-slate-900">{oa.facultyName}</div>
+                            <div className="text-[11px] font-mono text-slate-400">{oa.facultyEmail}</div>
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="font-mono font-bold text-orange-700 mr-2">{oa.courseCode}</span>
+                            <span className="font-semibold text-slate-900">{oa.courseTitle}</span>
+                          </td>
+                          <td className="px-4 py-3 font-semibold text-indigo-700">
+                            {oa.departmentName || oa.department}
+                          </td>
+                          <td className="px-4 py-3 text-slate-600">
+                            Sem {oa.semester} • {oa.scheme || oa.schemeId}
+                          </td>
+                          <td className="px-5 py-3 text-right">{statusBadge(oa.status)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
@@ -2499,14 +2627,27 @@ export default function HODDashboard() {
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
                 >
                   <option value="">-- Select faculty --</option>
-                  {approvedFaculty
+                  {(reassignIncludeOtherDept ? allApprovedFaculty : approvedFaculty)
                     .filter((f) => String(f._id) !== String(reassignModalAssignment.facultyId))
                     .map((f) => (
                       <option key={f._id} value={f._id}>
-                        {f.name} ({f.email})
+                        {f.name} ({f.email}){reassignIncludeOtherDept && f.department ? ` • [${f.department}]` : ''}
                       </option>
                     ))}
                 </select>
+                <label className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={reassignIncludeOtherDept}
+                    onChange={(e) => {
+                      setReassignIncludeOtherDept(e.target.checked);
+                      if (!e.target.checked) setReassignFacultyId('');
+                    }}
+                    disabled={reassignSubmitting}
+                    className="rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
+                  />
+                  <span>Include faculty from other departments</span>
+                </label>
               </div>
             </div>
 
