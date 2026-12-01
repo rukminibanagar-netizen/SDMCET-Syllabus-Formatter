@@ -13,11 +13,6 @@ const DEPARTMENTS = [
   'Chemical Engineering',
   'Artificial Intelligence & Machine Learning',
   'Basic Sciences & Humanities',
-  'Mathematics',
-  'Physics',
-  'Chemistry',
-  'Humanities (English & Kannada)',
-  'Physical Education & Yoga',
 ];
 
 export default function Signup() {

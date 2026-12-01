@@ -785,12 +785,9 @@ export default function SyllabusStudio() {
   const { user } = useAuth();
 
   const type = category === 'pg' ? 'pg' : 'ug';
-  const baseDept =
+  const currentDept =
     (type === 'pg' ? PG_DEPARTMENTS : UG_DEPARTMENTS).find((d) => d.id === deptId) ||
-    getAnyDepartmentById(deptId);
-  const currentDept = baseDept
-    ? { ...baseDept, degree: baseDept.degree || (type === 'pg' ? 'M.Tech' : 'B.E.') }
-    : null;
+    (type === 'ug' ? getAnyDepartmentById(deptId) : null);
   const scheme = SCHEMES.find((s) => s.id === schemeId);
   const semNum = Number(sem);
 

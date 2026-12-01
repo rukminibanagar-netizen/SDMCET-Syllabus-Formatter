@@ -27,13 +27,22 @@ const syllabusSubmissionSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: function () {
-        return this.department;
+        return this.department || '';
       },
     },
     isCommon: { type: Boolean, default: false },
     appliesTo: { type: [String], default: [] },
     teachingDeptCode: { type: String, trim: true, default: '' },
-    reviewerHodId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    branchVariants: {
+      type: [
+        {
+          departmentId: { type: String, required: true, trim: true },
+          courseCode: { type: String, required: true, trim: true, uppercase: true },
+          courseTitle: { type: String, required: true, trim: true },
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true }
 );
