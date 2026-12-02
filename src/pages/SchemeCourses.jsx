@@ -412,7 +412,7 @@ export default function SchemeCourses() {
                       <Edit3 className="w-3.5 h-3.5" />
                       Start
                     </button>
-                  ) : isOwner ? (
+                  ) : isOwner && !(isFacultyRole && c.status === 'approved_by_hod') ? (
                     <>
                       <button
                         type="button"

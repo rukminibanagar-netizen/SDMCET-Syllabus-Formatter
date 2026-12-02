@@ -244,6 +244,12 @@ router.post('/save', requireAuth, async (req, res) => {
         ) || null;
     }
 
+    if (submission && submission.status === 'approved_by_hod' && req.user.role === 'faculty') {
+      return res.status(403).json({
+        message: 'Approved syllabi are locked and cannot be edited unless the HOD sends them back for revision.',
+      });
+    }
+
     let matchedAssignment = null;
     if (req.user.role === 'faculty') {
       const lookupCode = String(submission ? submission.courseCode : trimmedCode)
@@ -486,6 +492,12 @@ router.delete('/course/:id', requireAuth, async (req, res) => {
 
     if (!isOwner && !isAdmin) {
       return res.status(403).json({ message: 'Only the respective authoring faculty can delete this course syllabus.' });
+    }
+
+    if (submission.status === 'approved_by_hod' && req.user.role === 'faculty') {
+      return res.status(403).json({
+        message: 'Approved syllabi cannot be deleted unless the HOD sends them back for revision.',
+      });
     }
 
     await SyllabusSubmission.findByIdAndDelete(req.params.id);

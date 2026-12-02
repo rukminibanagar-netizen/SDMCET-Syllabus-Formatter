@@ -74,6 +74,7 @@ function Studio({
 }) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const is2026 = isScheme2026(scheme.id);
   const effectiveBranchId =
@@ -158,8 +159,10 @@ function Studio({
   };
 
   useEffect(() => {
-    if (!isReadOnly) saveDraft(storageKey, course);
-  }, [storageKey, course, isReadOnly]);
+    if (!isReadOnly && !(user?.role === 'faculty' && submissionStatus === 'approved_by_hod')) {
+      saveDraft(storageKey, course);
+    }
+  }, [storageKey, course, isReadOnly, user?.role, submissionStatus]);
 
   useEffect(() => () => clearTimeout(feedbackTimer.current), []);
 
@@ -212,7 +215,8 @@ function Studio({
                 (data.facultyEmail && user?.email && data.facultyEmail.toLowerCase() === user.email.toLowerCase()) ||
                 data.isLocal ||
                 user?.role === 'admin';
-              if (!isOwner || readOnlyMode) {
+              const isApprovedFaculty = user?.role === 'faculty' && data.status === 'approved_by_hod';
+              if (!isOwner || readOnlyMode || isApprovedFaculty) {
                 setIsReadOnly(true);
                 setActiveTab('preview');
               }
@@ -243,6 +247,10 @@ function Studio({
             setCourse(hydrateLoadedCourse(data.syllabusData));
             setSubmissionStatus(data.status);
             setHodRemarks(data.hodRemarks || '');
+            if (user?.role === 'faculty' && data.status === 'approved_by_hod') {
+              setIsReadOnly(true);
+              setActiveTab('preview');
+            }
           }
         })
         .catch(() => { });
@@ -254,6 +262,25 @@ function Studio({
     clearTimeout(feedbackTimer.current);
     feedbackTimer.current = setTimeout(() => setFeedback(''), ms);
   };
+
+  // Lock approved syllabi into read-only preview for faculty and redirect direct edit URLs to ?mode=view
+  useEffect(() => {
+    const approvedFacultyLock =
+      user?.role === 'faculty' && submissionStatus === 'approved_by_hod';
+    if (approvedFacultyLock) {
+      if (!isReadOnly) setIsReadOnly(true);
+      if (activeTab !== 'preview') setActiveTab('preview');
+      if (searchParams.get('mode') !== 'view') {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.set('mode', 'view');
+        setSearchParams(nextParams, { replace: true });
+      }
+      return;
+    }
+    if (isReadOnly && activeTab !== 'preview') {
+      setActiveTab('preview');
+    }
+  }, [user?.role, submissionStatus, isReadOnly, activeTab, searchParams, setSearchParams]);
 
   // Fetch matching HOD assignment when opened with ?code= to prefill & lock code/title
   useEffect(() => {
@@ -344,8 +371,13 @@ function Studio({
   }, [activeTab, lockedAssignment, course.code, course.title]);
 
   const handleSaveToBackend = async (submitToHOD = false) => {
-    if (isReadOnly) {
-      alert('This course syllabus is in read-only mode and can only be edited by its respective authoring faculty.');
+    const approvedLocked = user?.role === 'faculty' && submissionStatus === 'approved_by_hod';
+    if (isReadOnly || approvedLocked) {
+      alert(
+        approvedLocked
+          ? 'Approved syllabi are locked and cannot be edited unless the HOD sends them back for revision.'
+          : 'This course syllabus is in read-only mode and can only be edited by its respective authoring faculty.'
+      );
       return;
     }
     if (!course.code || !course.title) {
@@ -418,6 +450,9 @@ function Studio({
 
   // Ingestion from pasted text
   const handleTextParse = () => {
+    if (isReadOnly || (user?.role === 'faculty' && submissionStatus === 'approved_by_hod')) {
+      return;
+    }
     if (!rawText.trim()) {
       alert('Please paste the faculty syllabus text first.');
       return;
@@ -553,8 +588,20 @@ function Studio({
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white p-4 rounded-3xl border border-slate-200 shadow-sm no-print">
         <div className="flex items-center gap-3">
           <Link
-            to={user?.role === 'hod' ? '/hod' : `/syllabus/${type}/${currentDept.id}/${sem}/${scheme.id}`}
-            title={user?.role === 'hod' ? 'Back to HOD Console' : 'Back to courses'}
+            to={
+              user?.role === 'hod'
+                ? '/hod'
+                : isReadOnly || readOnlyMode || submissionStatus === 'approved_by_hod'
+                  ? '/home'
+                  : `/syllabus/${type}/${currentDept.id}/${sem}/${scheme.id}`
+            }
+            title={
+              user?.role === 'hod'
+                ? 'Back to HOD Console'
+                : isReadOnly || readOnlyMode || submissionStatus === 'approved_by_hod'
+                  ? 'Back to Home'
+                  : 'Back to courses'
+            }
             className="p-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -954,8 +1001,8 @@ function Studio({
                   }}
                   title="Toggle Bold for document (or highlight text and click to bold selection)"
                   className={`w-full py-1.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${formatting.isBold
-                      ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                    ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
+                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                     }`}
                 >
                   <Bold className="w-3.5 h-3.5" />
@@ -981,8 +1028,8 @@ function Studio({
                       onClick={() => setFormatting((prev) => ({ ...prev, alignment: key }))}
                       title={label}
                       className={`flex-1 py-1 flex justify-center items-center rounded-lg transition-all ${formatting.alignment === key
-                          ? 'bg-orange-600 text-white shadow-xs font-bold'
-                          : 'text-slate-600 hover:bg-slate-200'
+                        ? 'bg-orange-600 text-white shadow-xs font-bold'
+                        : 'text-slate-600 hover:bg-slate-200'
                         }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
