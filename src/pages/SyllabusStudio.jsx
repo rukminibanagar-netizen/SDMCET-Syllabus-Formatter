@@ -79,9 +79,9 @@ function Studio({
   const effectiveBranchId =
     branchParam ||
     (readOnlyMode &&
-    user?.role === 'hod' &&
-    user?.department &&
-    !isTeachingDepartment(user.department)
+      user?.role === 'hod' &&
+      user?.department &&
+      !isTeachingDepartment(user.department)
       ? user.department
       : '');
 
@@ -138,8 +138,8 @@ function Studio({
   );
   const isCommonBshSubject = Boolean(
     isTeachingDepartment(currentDept.id) ||
-      submissionMeta?.isCommon ||
-      isTeachingDepartment(submissionMeta?.ownerDepartment || submissionMeta?.department)
+    submissionMeta?.isCommon ||
+    isTeachingDepartment(submissionMeta?.ownerDepartment || submissionMeta?.department)
   );
   const canHodEditCommonInPreview = Boolean(
     user?.role === 'hod' && isRealSubmission && isCommonBshSubject
@@ -183,8 +183,8 @@ function Studio({
                 const variant =
                   effectiveBranchId && Array.isArray(data.branchVariants)
                     ? data.branchVariants.find((v) =>
-                        doDepartmentsMatch(v.departmentId, effectiveBranchId)
-                      )
+                      doDepartmentsMatch(v.departmentId, effectiveBranchId)
+                    )
                     : null;
                 const resolvedCode =
                   (variant && variant.courseCode) ||
@@ -219,7 +219,7 @@ function Studio({
               setAuthorInfo(data.facultyName || data.facultyId?.name || 'Faculty');
             }
           })
-          .catch(() => {});
+          .catch(() => { });
       } else {
         const localKey = `syllabus-course:${type}:${currentDept.id}:${sem}:${scheme.id}:${courseId}`;
         try {
@@ -229,7 +229,7 @@ function Studio({
             setSubmissionStatus(local.status || 'draft');
             setHodRemarks(local.hodRemarks || '');
           }
-        } catch {}
+        } catch { }
       }
     } else if (courseId !== 'new') {
       if (!token) return;
@@ -245,7 +245,7 @@ function Studio({
             setHodRemarks(data.hodRemarks || '');
           }
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [type, currentDept.id, sem, scheme.id, courseId, readOnlyMode, user, effectiveBranchId, assignedCodeParam, previewTitleParam]);
 
@@ -295,16 +295,16 @@ function Studio({
             ...(match.ltp ? { ltp: match.ltp } : {}),
             ...(matchLtpsl
               ? {
-                  schemeId: '2026',
-                  lectureHours: matchLtpsl.l,
-                  tutorialHours: matchLtpsl.t,
-                  practicalHours: matchLtpsl.p,
-                  selfLearningHours: matchLtpsl.sl,
-                  totalHours: matchLtpsl.total,
-                  ltpsl: matchLtpsl.ltpsl,
-                  ltp: matchLtpsl.parenLtpsl,
-                  contactHours: matchLtpsl.total,
-                }
+                schemeId: '2026',
+                lectureHours: matchLtpsl.l,
+                tutorialHours: matchLtpsl.t,
+                practicalHours: matchLtpsl.p,
+                selfLearningHours: matchLtpsl.sl,
+                totalHours: matchLtpsl.total,
+                ltpsl: matchLtpsl.ltpsl,
+                ltp: matchLtpsl.parenLtpsl,
+                contactHours: matchLtpsl.total,
+              }
               : {}),
             ...(match.credits !== undefined && match.credits !== null
               ? { credits: Number(match.credits) }
@@ -318,7 +318,7 @@ function Studio({
           }));
         }
       })
-      .catch(() => {});
+      .catch(() => { });
 
     return () => {
       cancelled = true;
@@ -544,8 +544,7 @@ function Studio({
   };
 
   const tabClass = (tab) =>
-    `px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${
-      activeTab === tab ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+    `px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${activeTab === tab ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
     }`;
 
   return (
@@ -554,8 +553,8 @@ function Studio({
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 bg-white p-4 rounded-3xl border border-slate-200 shadow-sm no-print">
         <div className="flex items-center gap-3">
           <Link
-            to={`/syllabus/${type}/${currentDept.id}/${sem}/${scheme.id}`}
-            title="Back to courses"
+            to={user?.role === 'hod' ? '/hod' : `/syllabus/${type}/${currentDept.id}/${sem}/${scheme.id}`}
+            title={user?.role === 'hod' ? 'Back to HOD Console' : 'Back to courses'}
             className="p-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
@@ -954,11 +953,10 @@ function Studio({
                     }
                   }}
                   title="Toggle Bold for document (or highlight text and click to bold selection)"
-                  className={`w-full py-1.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                    formatting.isBold
+                  className={`w-full py-1.5 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${formatting.isBold
                       ? 'bg-orange-600 text-white border-orange-600 shadow-xs'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-                  }`}
+                    }`}
                 >
                   <Bold className="w-3.5 h-3.5" />
                   <span>{formatting.isBold ? 'Bold: ON' : 'Bold: OFF'}</span>
@@ -982,11 +980,10 @@ function Studio({
                       type="button"
                       onClick={() => setFormatting((prev) => ({ ...prev, alignment: key }))}
                       title={label}
-                      className={`flex-1 py-1 flex justify-center items-center rounded-lg transition-all ${
-                        formatting.alignment === key
+                      className={`flex-1 py-1 flex justify-center items-center rounded-lg transition-all ${formatting.alignment === key
                           ? 'bg-orange-600 text-white shadow-xs font-bold'
                           : 'text-slate-600 hover:bg-slate-200'
-                      }`}
+                        }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
                     </button>
