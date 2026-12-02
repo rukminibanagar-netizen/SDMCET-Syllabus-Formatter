@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../api';
 import { UG_DEPARTMENTS, PG_DEPARTMENTS, COMMON_DEPARTMENT, isTeachingDepartment } from '../data/departments';
@@ -119,15 +119,61 @@ const resolvePatternVariant = (row, branch) => {
   };
 };
 
+function resolveHodStorageKey(userObj) {
+  let resolved = userObj;
+  if (!resolved) {
+    try {
+      resolved = JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      resolved = null;
+    }
+  }
+  const uid = resolved?.id || resolved?._id || resolved?.email;
+  return uid ? `hod-console-state:${uid}` : null;
+}
+
+function readSavedHodConsoleState(userObj) {
+  const key = resolveHodStorageKey(userObj);
+  if (!key) return null;
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function buildSelectionScopeKey(cat, deptId, yr, sem, scheme) {
+  return `${cat}::${deptId}::${yr}::${sem}::${scheme}`;
+}
+
 export default function HODDashboard() {
   const { user } = useAuth();
   const token = localStorage.getItem('token');
 
+  const initialSavedRef = useRef(readSavedHodConsoleState(user));
+  const restoredFromStorageRef = useRef(Boolean(initialSavedRef.current));
+  const hydratedOwnerKeyRef = useRef(resolveHodStorageKey(user));
+  const restoreScopeRef = useRef(initialSavedRef.current?.selectionScopeKey || null);
+  const restoredCoursesRef = useRef(
+    Array.isArray(initialSavedRef.current?.selectedCourseCodes)
+      ? initialSavedRef.current.selectedCourseCodes
+      : null
+  );
+  const restoredCommonRef = useRef(
+    Array.isArray(initialSavedRef.current?.selectedCommonIds)
+      ? initialSavedRef.current.selectedCommonIds
+      : null
+  );
+
   const isCommonUser = isTeachingDepartment(user?.department);
-  const [category, setCategory] = useState('ug');
+  const [category, setCategory] = useState(() => initialSavedRef.current?.category || 'ug');
 
   // Selected department state (defaults to user's registered department)
   const [selectedDeptId, setSelectedDeptId] = useState(() => {
+    if (initialSavedRef.current?.selectedDeptId) {
+      return initialSavedRef.current.selectedDeptId;
+    }
     if (user?.department) {
       const matched = ALL_HOD_DEPTS.find(
         (d) =>
@@ -142,6 +188,37 @@ export default function HODDashboard() {
 
   // Keep selectedDeptId and category synced whenever the user object is fetched or updated
   useEffect(() => {
+    if (!user) return;
+    const currentKey = resolveHodStorageKey(user);
+    if (restoredFromStorageRef.current && currentKey === hydratedOwnerKeyRef.current) {
+      return;
+    }
+    hydratedOwnerKeyRef.current = currentKey;
+    const savedForUser = readSavedHodConsoleState(user);
+    if (savedForUser) {
+      restoredFromStorageRef.current = true;
+      restoreScopeRef.current = savedForUser.selectionScopeKey || null;
+      restoredCoursesRef.current = Array.isArray(savedForUser.selectedCourseCodes)
+        ? savedForUser.selectedCourseCodes
+        : null;
+      restoredCommonRef.current = Array.isArray(savedForUser.selectedCommonIds)
+        ? savedForUser.selectedCommonIds
+        : null;
+      if (savedForUser.category) setCategory(savedForUser.category);
+      if (savedForUser.selectedDeptId) setSelectedDeptId(savedForUser.selectedDeptId);
+      if (savedForUser.selectedYear !== undefined) setSelectedYear(savedForUser.selectedYear);
+      if (savedForUser.selectedSem !== undefined) setSelectedSem(savedForUser.selectedSem);
+      if (savedForUser.selectedScheme) setSelectedScheme(savedForUser.selectedScheme);
+      if (savedForUser.activeTab) setActiveTab(savedForUser.activeTab);
+      if (Array.isArray(savedForUser.selectedCourseCodes)) {
+        setSelectedCourseCodes(savedForUser.selectedCourseCodes);
+      }
+      if (Array.isArray(savedForUser.selectedCommonIds)) {
+        setSelectedCommonIds(savedForUser.selectedCommonIds);
+      }
+      return;
+    }
+
     if (user?.department) {
       const matched = ALL_HOD_DEPTS.find(
         (d) =>
@@ -161,7 +238,13 @@ export default function HODDashboard() {
         }
       }
     }
-  }, [user?.department]);
+  }, [user?.department, user?._id, user?.id]);
+
+  const clearSavedSelectionScope = () => {
+    restoreScopeRef.current = null;
+    restoredCoursesRef.current = null;
+    restoredCommonRef.current = null;
+  };
 
   const availableDepts =
     category === 'pg'
@@ -179,6 +262,7 @@ export default function HODDashboard() {
     doDepartmentsMatch(user?.department, myDept.code);
 
   const handleDepartmentChange = (newDeptId) => {
+    clearSavedSelectionScope();
     setSelectedDeptId(newDeptId);
     setCategory(isPgDept(newDeptId) ? 'pg' : 'ug');
     if (isTeachingDepartment(newDeptId)) {
@@ -233,12 +317,21 @@ export default function HODDashboard() {
     loadAssignments();
   };
 
-  const [selectedYear, setSelectedYear] = useState(() => (isTeachingDepartment(user?.department) ? 'all' : 3));
-  const [selectedSem, setSelectedSem] = useState('all');
-  const [selectedScheme, setSelectedScheme] = useState(() =>
-    isTeachingDepartment(user?.department) ? 'all' : SCHEMES[0]?.id || '2022'
+  const [selectedYear, setSelectedYear] = useState(() =>
+    initialSavedRef.current?.selectedYear !== undefined
+      ? initialSavedRef.current.selectedYear
+      : isTeachingDepartment(user?.department)
+        ? 'all'
+        : 3
   );
-  const [activeTab, setActiveTab] = useState('submissions'); // 'submissions' | 'precontent' | 'merged' | 'faculty' | 'assign'
+  const [selectedSem, setSelectedSem] = useState(() =>
+    initialSavedRef.current?.selectedSem !== undefined ? initialSavedRef.current.selectedSem : 'all'
+  );
+  const [selectedScheme, setSelectedScheme] = useState(() =>
+    initialSavedRef.current?.selectedScheme ||
+    (isTeachingDepartment(user?.department) ? 'all' : SCHEMES[0]?.id || '2022')
+  );
+  const [activeTab, setActiveTab] = useState(() => initialSavedRef.current?.activeTab || 'submissions'); // 'submissions' | 'precontent' | 'merged' | 'faculty' | 'assign'
   const [submissions, setSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -368,24 +461,31 @@ export default function HODDashboard() {
   // Merged book state
   const [currentBook, setCurrentBook] = useState(null);
   const [merging, setMerging] = useState(false);
-  const [selectedCourseCodes, setSelectedCourseCodes] = useState([]);
+  const [selectedCourseCodes, setSelectedCourseCodes] = useState(() =>
+    Array.isArray(initialSavedRef.current?.selectedCourseCodes)
+      ? initialSavedRef.current.selectedCourseCodes
+      : []
+  );
   const [commonCourses, setCommonCourses] = useState([]);
-  const [selectedCommonIds, setSelectedCommonIds] = useState([]);
-
-  // Automatically select all courses for the selected semester when submissions load
-  useEffect(() => {
-    if (submissions && submissions.length > 0) {
-      setSelectedCourseCodes(submissions.map((s) => s.courseCode));
-    } else {
-      setSelectedCourseCodes([]);
-    }
-  }, [submissions]);
+  const [selectedCommonIds, setSelectedCommonIds] = useState(() =>
+    Array.isArray(initialSavedRef.current?.selectedCommonIds)
+      ? initialSavedRef.current.selectedCommonIds
+      : []
+  );
 
   // Load submissions, current book, and faculty accounts
   const loadDepartmentData = async () => {
     setLoading(true);
     setError('');
     try {
+      const currentScopeKey = buildSelectionScopeKey(
+        category,
+        myDept.id,
+        selectedYear,
+        selectedSem,
+        selectedScheme
+      );
+      const shouldRestoreScope = restoreScopeRef.current === currentScopeKey;
       const authHeader = { Authorization: `Bearer ${token}` };
       const bookSemQuery = selectedSem === 'all' ? 'all' : Number(selectedSem);
       const effectiveScheme = selectedScheme === 'all' ? (SCHEMES[0]?.id || '2022') : selectedScheme;
@@ -399,22 +499,33 @@ export default function HODDashboard() {
         isCommonDeptView
           ? Promise.resolve(null)
           : fetch(
-              `${API_URL}/syllabus/hod/department-book?department=${myDept.id}&semester=${bookSemQuery}&year=${effectiveYear}&schemeId=${effectiveScheme}&category=${category}`,
-              { headers: authHeader }
-            ),
+            `${API_URL}/syllabus/hod/department-book?department=${myDept.id}&semester=${bookSemQuery}&year=${effectiveYear}&schemeId=${effectiveScheme}&category=${category}`,
+            { headers: authHeader }
+          ),
         fetch(`${API_URL}/syllabus/hod/faculty-requests`, { headers: authHeader }),
         fetch(`${API_URL}/syllabus/hod/approved-faculty`, { headers: authHeader }),
         isCommonDeptView
           ? Promise.resolve(null)
           : fetch(
-              `${API_URL}/syllabus/hod/common-courses?category=${category}&department=${myDept.id}&year=${effectiveYear}&semester=${selectedSem}&schemeId=${effectiveScheme}`,
-              { headers: authHeader }
-            ),
+            `${API_URL}/syllabus/hod/common-courses?category=${category}&department=${myDept.id}&year=${effectiveYear}&semester=${selectedSem}&schemeId=${effectiveScheme}`,
+            { headers: authHeader }
+          ),
       ]);
 
       if (subsRes.ok) {
         const subsData = await subsRes.json();
         setSubmissions(subsData);
+        if (shouldRestoreScope && Array.isArray(restoredCoursesRef.current)) {
+          const validCodes = new Set(subsData.map((s) => s.courseCode));
+          const restored = restoredCoursesRef.current.filter((c) => validCodes.has(c));
+          restoredCoursesRef.current = restored;
+          setSelectedCourseCodes(restored);
+        } else {
+          const allCodes = subsData.map((s) => s.courseCode);
+          restoreScopeRef.current = currentScopeKey;
+          restoredCoursesRef.current = allCodes;
+          setSelectedCourseCodes(allCodes);
+        }
       }
       if (bookRes && bookRes.ok) {
         const bookData = await bookRes.json();
@@ -426,16 +537,18 @@ export default function HODDashboard() {
             ...actualBook.preContent,
             ...(actualBook.preContent.scheme2026 || prev.scheme2026
               ? {
-                  scheme2026: {
-                    ...(prev.scheme2026 || buildDefaultPreContent2026(myDept.name)),
-                    ...(actualBook.preContent.scheme2026 || {}),
-                  },
-                }
+                scheme2026: {
+                  ...(prev.scheme2026 || buildDefaultPreContent2026(myDept.name)),
+                  ...(actualBook.preContent.scheme2026 || {}),
+                },
+              }
               : {}),
           }));
         }
-        if (Array.isArray(actualBook?.importedCommon)) {
-          setSelectedCommonIds(actualBook.importedCommon.map((ic) => String(ic.submissionId)));
+        if (!(shouldRestoreScope && Array.isArray(restoredCommonRef.current)) && Array.isArray(actualBook?.importedCommon)) {
+          const importedIds = actualBook.importedCommon.map((ic) => String(ic.submissionId));
+          restoredCommonRef.current = importedIds;
+          setSelectedCommonIds(importedIds);
         }
       } else if (isCommonDeptView) {
         setCurrentBook(null);
@@ -445,7 +558,20 @@ export default function HODDashboard() {
         const list = Array.isArray(commonData) ? commonData : [];
         setCommonCourses(list);
         const validIds = new Set(list.map((c) => String(c._id)));
-        setSelectedCommonIds((prev) => prev.filter((id) => validIds.has(String(id))));
+        if (shouldRestoreScope && Array.isArray(restoredCommonRef.current)) {
+          const restoredCommon = restoredCommonRef.current
+            .map(String)
+            .filter((id) => validIds.has(id));
+          restoredCommonRef.current = restoredCommon;
+          setSelectedCommonIds(restoredCommon);
+        } else {
+          setSelectedCommonIds((prev) => {
+            const filtered = prev.filter((id) => validIds.has(String(id)));
+            restoreScopeRef.current = currentScopeKey;
+            restoredCommonRef.current = filtered;
+            return filtered;
+          });
+        }
       } else if (isCommonDeptView) {
         setCommonCourses([]);
         setSelectedCommonIds([]);
@@ -540,6 +666,45 @@ export default function HODDashboard() {
     loadDepartmentData();
     loadAssignments();
   }, [category, selectedYear, selectedSem, selectedScheme, myDept.id]);
+
+  // Persist HOD Console filters, active tab, and ticked subjects across page navigation / Back
+  useEffect(() => {
+    const key = resolveHodStorageKey(user);
+    if (!key) return;
+    const currentScopeKey = buildSelectionScopeKey(
+      category,
+      myDept.id,
+      selectedYear,
+      selectedSem,
+      selectedScheme
+    );
+    try {
+      const payload = {
+        category,
+        selectedDeptId: myDept.id,
+        selectedYear,
+        selectedSem,
+        selectedScheme,
+        activeTab,
+        selectionScopeKey: currentScopeKey,
+        selectedCourseCodes,
+        selectedCommonIds,
+      };
+      sessionStorage.setItem(key, JSON.stringify(payload));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [
+    user,
+    category,
+    myDept.id,
+    selectedYear,
+    selectedSem,
+    selectedScheme,
+    activeTab,
+    selectedCourseCodes,
+    selectedCommonIds,
+  ]);
 
   const handleAssignCategoryChange = (newCat) => {
     setAssignCategory(newCat);
@@ -890,8 +1055,8 @@ export default function HODDashboard() {
       (reviewModalCourse.reviewerHodId
         ? Boolean(currentUserId) && String(reviewModalCourse.reviewerHodId) === String(currentUserId)
         : doDepartmentsMatch(user?.department, reviewModalCourse.department) ||
-          doDepartmentsMatch(user?.department, reviewModalCourse.departmentName) ||
-          isMyDepartment);
+        doDepartmentsMatch(user?.department, reviewModalCourse.departmentName) ||
+        isMyDepartment);
 
     if (!isCourseMyDept) {
       setError(`Permission denied: You can only review and action courses in ${user?.department || 'your own department'}.`);
@@ -987,9 +1152,9 @@ export default function HODDashboard() {
 
     const effectivePreContent = isScheme2026(selectedScheme)
       ? {
-          ...preContent,
-          scheme2026: preContent.scheme2026 || buildDefaultPreContent2026(myDept.name),
-        }
+        ...preContent,
+        scheme2026: preContent.scheme2026 || buildDefaultPreContent2026(myDept.name),
+      }
       : preContent;
 
     const localBook = {
@@ -1139,6 +1304,7 @@ export default function HODDashboard() {
               <select
                 value={category}
                 onChange={(e) => {
+                  clearSavedSelectionScope();
                   const newCat = e.target.value;
                   setCategory(newCat);
                   if (newCat === 'pg') {
@@ -1184,6 +1350,7 @@ export default function HODDashboard() {
             <select
               value={selectedYear}
               onChange={(e) => {
+                clearSavedSelectionScope();
                 const val = e.target.value;
                 const newYr = val === 'all' ? 'all' : Number(val);
                 setSelectedYear(newYr);
@@ -1205,6 +1372,7 @@ export default function HODDashboard() {
             <select
               value={selectedSem}
               onChange={(e) => {
+                clearSavedSelectionScope();
                 const val = e.target.value;
                 setSelectedSem(val);
                 if (val !== 'all') {
@@ -1239,7 +1407,10 @@ export default function HODDashboard() {
             <label className="block text-[11px] font-bold text-slate-600 mb-1">Scheme</label>
             <select
               value={selectedScheme}
-              onChange={(e) => setSelectedScheme(e.target.value)}
+              onChange={(e) => {
+                clearSavedSelectionScope();
+                setSelectedScheme(e.target.value);
+              }}
               className="px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
             >
               {isCommonDeptView && <option value="all">All Schemes</option>}
@@ -1514,194 +1685,203 @@ export default function HODDashboard() {
                 </div>
               </div>
 
-          {/* Clearly Separated Semester-Wise Sections */}
-          {loading ? (
-            <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-xs text-slate-500">
-              Loading submissions...
-            </div>
-          ) : semsToDisplay.map((semNum) => {
-            const semSubs = submissions.filter((s) => Number(s.semester) === semNum);
-            const semSelectedCodes = selectedCourseCodes.filter((c) => semSubs.some((s) => s.courseCode === c));
-            const semApprovedCount = semSubs.filter((s) => s.status === 'approved_by_hod').length;
-            const allSemSelected = semSubs.length > 0 && semSelectedCodes.length === semSubs.length;
-
-            return (
-              <div key={semNum} className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
-                <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-slate-50/50">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="text-sm font-extrabold text-slate-900">
-                        Semester {semNum}
-                      </h3>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800">
-                        {semSubs.length} Courses
-                      </span>
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                        {semApprovedCount} Approved
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {semSelectedCodes.length} of {semSubs.length} subjects selected for Semester {semNum}.
-                    </p>
-                  </div>
-
-                  {/* PDF OPTION 2: Semester-Wise PDF (Generate a separate PDF for the selected semester) */}
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={(e) => handleSemPdfAction(e, semNum)}
-                      className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow transition-all cursor-pointer"
-                      title={`Semester-Wise PDF: Generate official PDF for Semester ${semNum}`}
-                    >
-                      <Printer className="w-3.5 h-3.5 text-white" />
-                      <span>Generate Semester-Wise PDF (Sem {semNum})</span>
-                    </button>
-                  </div>
+              {/* Clearly Separated Semester-Wise Sections */}
+              {loading ? (
+                <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-xs text-slate-500">
+                  Loading submissions...
                 </div>
+              ) : semsToDisplay.map((semNum) => {
+                const semSubs = submissions.filter((s) => Number(s.semester) === semNum);
+                const semSelectedCodes = selectedCourseCodes.filter((c) => semSubs.some((s) => s.courseCode === c));
+                const semApprovedCount = semSubs.filter((s) => s.status === 'approved_by_hod').length;
+                const allSemSelected = semSubs.length > 0 && semSelectedCodes.length === semSubs.length;
 
-                {semSubs.length === 0 ? (
-                  <div className="p-8 text-center text-xs text-slate-500 space-y-1">
-                    <Clock className="w-6 h-6 text-slate-300 mx-auto" />
-                    <p className="font-semibold text-slate-700">No submissions found for Semester {semNum}.</p>
-                    <p>Faculty members can format and submit their syllabi via the Syllabus Studio.</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs text-slate-700">
-                      <thead className="bg-slate-50 border-b border-slate-100 font-bold text-slate-500 uppercase tracking-wider text-[10px]">
-                        <tr>
-                          <th className="p-4 w-10 text-center">
-                            <input
-                              type="checkbox"
-                              checked={allSemSelected}
-                              onChange={(e) => {
-                                if (e.target.checked) {
-                                  const newCodes = Array.from(new Set([...selectedCourseCodes, ...semSubs.map((s) => s.courseCode)]));
-                                  setSelectedCourseCodes(newCodes);
-                                } else {
-                                  const semCodeSet = new Set(semSubs.map((s) => s.courseCode));
-                                  setSelectedCourseCodes(selectedCourseCodes.filter((c) => !semCodeSet.has(c)));
-                                }
-                              }}
-                              className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
-                              title={`Select / Deselect all Semester ${semNum} courses`}
-                            />
-                          </th>
-                          <th className="p-4">Course Code</th>
-                          <th className="p-4">Course Title</th>
-                          <th className="p-4">Faculty</th>
-                          <th className="p-4">Status</th>
-                          <th className="p-4 text-right">Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {semSubs.map((sub) => {
-                          const isSelected = selectedCourseCodes.includes(sub.courseCode);
-                          return (
-                            <tr key={sub._id} className={`hover:bg-slate-50/50 transition-colors ${isSelected ? 'bg-orange-50/20' : ''}`}>
-                              <td className="p-4 text-center">
+                return (
+                  <div key={semNum} className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
+                    <div className="p-5 border-b border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-slate-50/50">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-extrabold text-slate-900">
+                            Semester {semNum}
+                          </h3>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-orange-100 text-orange-800">
+                            {semSubs.length} Courses
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                            {semApprovedCount} Approved
+                          </span>
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {semSelectedCodes.length} of {semSubs.length} subjects selected for Semester {semNum}.
+                        </p>
+                      </div>
+
+                      {/* PDF OPTION 2: Semester-Wise PDF (Generate a separate PDF for the selected semester) */}
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => handleSemPdfAction(e, semNum)}
+                          className="px-3.5 py-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 shadow transition-all cursor-pointer"
+                          title={`Semester-Wise PDF: Generate official PDF for Semester ${semNum}`}
+                        >
+                          <Printer className="w-3.5 h-3.5 text-white" />
+                          <span>Generate Semester-Wise PDF (Sem {semNum})</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {semSubs.length === 0 ? (
+                      <div className="p-8 text-center text-xs text-slate-500 space-y-1">
+                        <Clock className="w-6 h-6 text-slate-300 mx-auto" />
+                        <p className="font-semibold text-slate-700">No submissions found for Semester {semNum}.</p>
+                        <p>Faculty members can format and submit their syllabi via the Syllabus Studio.</p>
+                      </div>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs text-slate-700">
+                          <thead className="bg-slate-50 border-b border-slate-100 font-bold text-slate-500 uppercase tracking-wider text-[10px]">
+                            <tr>
+                              <th className="p-4 w-10 text-center">
                                 <input
                                   type="checkbox"
-                                  checked={isSelected}
+                                  checked={allSemSelected}
                                   onChange={(e) => {
+                                    const currentScopeKey = buildSelectionScopeKey(category, myDept.id, selectedYear, selectedSem, selectedScheme);
+                                    restoreScopeRef.current = currentScopeKey;
                                     if (e.target.checked) {
-                                      setSelectedCourseCodes((prev) => [...prev, sub.courseCode]);
+                                      const newCodes = Array.from(new Set([...selectedCourseCodes, ...semSubs.map((s) => s.courseCode)]));
+                                      restoredCoursesRef.current = newCodes;
+                                      setSelectedCourseCodes(newCodes);
                                     } else {
-                                      setSelectedCourseCodes((prev) => prev.filter((c) => c !== sub.courseCode));
+                                      const semCodeSet = new Set(semSubs.map((s) => s.courseCode));
+                                      const filtered = selectedCourseCodes.filter((c) => !semCodeSet.has(c));
+                                      restoredCoursesRef.current = filtered;
+                                      setSelectedCourseCodes(filtered);
                                     }
                                   }}
                                   className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
+                                  title={`Select / Deselect all Semester ${semNum} courses`}
                                 />
-                              </td>
-                              <td className="p-4 font-mono font-bold text-orange-700">{sub.courseCode}</td>
-                              <td className="p-4 font-bold text-slate-900">{sub.courseTitle}</td>
-                              <td className="p-4">
-                                <div className="font-semibold text-slate-800">{sub.facultyName}</div>
-                                <div className="text-[11px] text-slate-400">{sub.facultyEmail}</div>
-                              </td>
-                              <td className="p-4">
-                                {sub.status === 'approved_by_hod' && (
-                                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                                    Approved by HOD
-                                  </span>
-                                )}
-                                {sub.status === 'submitted_to_hod' && (
-                                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                                    Awaiting Review
-                                  </span>
-                                )}
-                                {sub.status === 'revision_requested' && (
-                                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
-                                    Revision Requested
-                                  </span>
-                                )}
-                                {sub.status === 'draft' && (
-                                  <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
-                                    Draft
-                                  </span>
-                                )}
-                              </td>
-                              <td className="p-4 text-right space-x-2">
-                                <a
-                                  href={`/syllabus/${category}/${myDept.id}/${sub.semester}/${sub.schemeId || selectedScheme}/${sub._id}`}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
-                                  title="Open Course Syllabus Studio to Preview & Print PDF"
-                                >
-                                  <Printer className="w-3.5 h-3.5 text-orange-600" />
-                                  <span>Print PDF</span>
-                                </a>
-                                {(() => {
-                                  const currentUserId = user?.id || user?._id;
-                                  const isCourseMyDept =
-                                    user?.role === 'admin' ||
-                                    (sub.reviewerHodId
-                                      ? Boolean(currentUserId) && String(sub.reviewerHodId) === String(currentUserId)
-                                      : doDepartmentsMatch(user?.department, sub.department) ||
-                                        doDepartmentsMatch(user?.department, sub.departmentName) ||
-                                        isMyDepartment);
-
-                                  if (isCourseMyDept) {
-                                    return (
-                                      <button
-                                        type="button"
-                                        onClick={() => {
-                                          setReviewModalCourse(sub);
-                                          setRemarks(sub.hodRemarks || '');
-                                        }}
-                                        className="px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                                        title="Review and approve or request revision for this course"
-                                      >
-                                        <Eye className="w-3.5 h-3.5" />
-                                        <span>Review & Action</span>
-                                      </button>
-                                    );
-                                  }
-
-                                  return (
-                                    <button
-                                      type="button"
-                                      disabled
-                                      className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold inline-flex items-center gap-1.5 border border-slate-200 cursor-not-allowed opacity-60"
-                                      title={`Disabled: Only the ${sub.departmentName || myDept.name} HOD can review, approve, or reject this subject.`}
-                                    >
-                                      <Lock className="w-3.5 h-3.5 text-slate-400" />
-                                      <span>Review & Action (Disabled)</span>
-                                    </button>
-                                  );
-                                })()}
-                              </td>
+                              </th>
+                              <th className="p-4">Course Code</th>
+                              <th className="p-4">Course Title</th>
+                              <th className="p-4">Faculty</th>
+                              <th className="p-4">Status</th>
+                              <th className="p-4 text-right">Actions</th>
                             </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {semSubs.map((sub) => {
+                              const isSelected = selectedCourseCodes.includes(sub.courseCode);
+                              return (
+                                <tr key={sub._id} className={`hover:bg-slate-50/50 transition-colors ${isSelected ? 'bg-orange-50/20' : ''}`}>
+                                  <td className="p-4 text-center">
+                                    <input
+                                      type="checkbox"
+                                      checked={isSelected}
+                                      onChange={(e) => {
+                                        const currentScopeKey = buildSelectionScopeKey(category, myDept.id, selectedYear, selectedSem, selectedScheme);
+                                        restoreScopeRef.current = currentScopeKey;
+                                        setSelectedCourseCodes((prev) => {
+                                          const next = e.target.checked
+                                            ? [...prev, sub.courseCode]
+                                            : prev.filter((c) => c !== sub.courseCode);
+                                          restoredCoursesRef.current = next;
+                                          return next;
+                                        });
+                                      }}
+                                      className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
+                                    />
+                                  </td>
+                                  <td className="p-4 font-mono font-bold text-orange-700">{sub.courseCode}</td>
+                                  <td className="p-4 font-bold text-slate-900">{sub.courseTitle}</td>
+                                  <td className="p-4">
+                                    <div className="font-semibold text-slate-800">{sub.facultyName}</div>
+                                    <div className="text-[11px] text-slate-400">{sub.facultyEmail}</div>
+                                  </td>
+                                  <td className="p-4">
+                                    {sub.status === 'approved_by_hod' && (
+                                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
+                                        Approved by HOD
+                                      </span>
+                                    )}
+                                    {sub.status === 'submitted_to_hod' && (
+                                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+                                        Awaiting Review
+                                      </span>
+                                    )}
+                                    {sub.status === 'revision_requested' && (
+                                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800">
+                                        Revision Requested
+                                      </span>
+                                    )}
+                                    {sub.status === 'draft' && (
+                                      <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
+                                        Draft
+                                      </span>
+                                    )}
+                                  </td>
+                                  <td className="p-4 text-right space-x-2">
+                                    <a
+                                      href={`/syllabus/${category}/${myDept.id}/${sub.semester}/${sub.schemeId || selectedScheme}/${sub._id}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                                      title="Open Course Syllabus Studio to Preview & Print PDF"
+                                    >
+                                      <Printer className="w-3.5 h-3.5 text-orange-600" />
+                                      <span>Print PDF</span>
+                                    </a>
+                                    {(() => {
+                                      const currentUserId = user?.id || user?._id;
+                                      const isCourseMyDept =
+                                        user?.role === 'admin' ||
+                                        (sub.reviewerHodId
+                                          ? Boolean(currentUserId) && String(sub.reviewerHodId) === String(currentUserId)
+                                          : doDepartmentsMatch(user?.department, sub.department) ||
+                                          doDepartmentsMatch(user?.department, sub.departmentName) ||
+                                          isMyDepartment);
+
+                                      if (isCourseMyDept) {
+                                        return (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              setReviewModalCourse(sub);
+                                              setRemarks(sub.hodRemarks || '');
+                                            }}
+                                            className="px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                            title="Review and approve or request revision for this course"
+                                          >
+                                            <Eye className="w-3.5 h-3.5" />
+                                            <span>Review & Action</span>
+                                          </button>
+                                        );
+                                      }
+
+                                      return (
+                                        <button
+                                          type="button"
+                                          disabled
+                                          className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold inline-flex items-center gap-1.5 border border-slate-200 cursor-not-allowed opacity-60"
+                                          title={`Disabled: Only the ${sub.departmentName || myDept.name} HOD can review, approve, or reject this subject.`}
+                                        >
+                                          <Lock className="w-3.5 h-3.5 text-slate-400" />
+                                          <span>Review & Action (Disabled)</span>
+                                        </button>
+                                      );
+                                    })()}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            );
-          })}
+                );
+              })}
 
               {/* Common Subjects from other departments */}
               <div className="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-sm">
@@ -1754,11 +1934,15 @@ export default function HODDashboard() {
                                   type="checkbox"
                                   checked={checked}
                                   onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setSelectedCommonIds((prev) => Array.from(new Set([...prev, cc._id])));
-                                    } else {
-                                      setSelectedCommonIds((prev) => prev.filter((id) => id !== cc._id));
-                                    }
+                                    const currentScopeKey = buildSelectionScopeKey(category, myDept.id, selectedYear, selectedSem, selectedScheme);
+                                    restoreScopeRef.current = currentScopeKey;
+                                    setSelectedCommonIds((prev) => {
+                                      const next = e.target.checked
+                                        ? Array.from(new Set([...prev, cc._id]))
+                                        : prev.filter((id) => id !== cc._id);
+                                      restoredCommonRef.current = next;
+                                      return next;
+                                    });
                                   }}
                                   className="w-4 h-4 rounded text-orange-600 focus:ring-orange-500 cursor-pointer"
                                 />
@@ -1936,9 +2120,8 @@ export default function HODDashboard() {
                         value={s26.stream ?? myDept.name}
                         onChange={(e) => update2026({ stream: e.target.value })}
                         placeholder={myDept.name}
-                        className={`w-full p-2.5 border border-slate-200 rounded-xl text-xs ${
-                          !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
-                        }`}
+                        className={`w-full p-2.5 border border-slate-200 rounded-xl text-xs ${!isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                          }`}
                       />
                     </div>
                     <div>
@@ -1951,9 +2134,8 @@ export default function HODDashboard() {
                         value={s26.branch ?? myDept.name}
                         onChange={(e) => update2026({ branch: e.target.value })}
                         placeholder={myDept.name}
-                        className={`w-full p-2.5 border border-slate-200 rounded-xl text-xs ${
-                          !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
-                        }`}
+                        className={`w-full p-2.5 border border-slate-200 rounded-xl text-xs ${!isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                          }`}
                       />
                     </div>
                   </div>
@@ -1982,9 +2164,8 @@ export default function HODDashboard() {
                               })
                             }
                             placeholder="Optional label"
-                            className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
-                              !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
-                            }`}
+                            className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${!isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                              }`}
                           />
                         </div>
                       ))}
@@ -2004,9 +2185,8 @@ export default function HODDashboard() {
                           readOnly={!isMyDepartment}
                           value={item}
                           onChange={(e) => updateListItem('pos', poList, idx, e.target.value)}
-                          className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
-                            !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
-                          }`}
+                          className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${!isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                            }`}
                         />
                       ))}
                     </div>
@@ -2025,9 +2205,8 @@ export default function HODDashboard() {
                           readOnly={!isMyDepartment}
                           value={item}
                           onChange={(e) => updateListItem('wks', wkList, idx, e.target.value)}
-                          className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
-                            !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
-                          }`}
+                          className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${!isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                            }`}
                         />
                       ))}
                     </div>
@@ -2046,9 +2225,8 @@ export default function HODDashboard() {
                           readOnly={!isMyDepartment}
                           value={item}
                           onChange={(e) => updateListItem('sdgs', sdgList, idx, e.target.value)}
-                          className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
-                            !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
-                          }`}
+                          className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${!isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                            }`}
                         />
                       ))}
                     </div>
@@ -2065,9 +2243,8 @@ export default function HODDashboard() {
                         readOnly={!isMyDepartment}
                         value={s26.aicteActivityTitle ?? ''}
                         onChange={(e) => update2026({ aicteActivityTitle: e.target.value })}
-                        className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
-                          !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
-                        }`}
+                        className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${!isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                          }`}
                       />
                     </div>
                     <div>
@@ -2079,9 +2256,8 @@ export default function HODDashboard() {
                         readOnly={!isMyDepartment}
                         value={s26.aicteActivityRequirement ?? ''}
                         onChange={(e) => update2026({ aicteActivityRequirement: e.target.value })}
-                        className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
-                          !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
-                        }`}
+                        className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${!isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                          }`}
                       />
                     </div>
                   </div>
@@ -2095,9 +2271,8 @@ export default function HODDashboard() {
                       readOnly={!isMyDepartment}
                       value={s26.footnoteText ?? ''}
                       onChange={(e) => update2026({ footnoteText: e.target.value })}
-                      className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
-                        !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
-                      }`}
+                      className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${!isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                        }`}
                     />
                   </div>
                 </div>
@@ -2658,11 +2833,10 @@ export default function HODDashboard() {
                                   return (
                                     <label
                                       key={b.id}
-                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer ${
-                                        checked
+                                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer ${checked
                                           ? 'bg-orange-50 border-orange-300 text-orange-800'
                                           : 'bg-white border-slate-200 text-slate-600'
-                                      }`}
+                                        }`}
                                     >
                                       <input
                                         type="checkbox"
@@ -3019,11 +3193,10 @@ export default function HODDashboard() {
                     return (
                       <label
                         key={b.id}
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer ${
-                          checked
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer ${checked
                             ? 'bg-orange-50 border-orange-300 text-orange-800'
                             : 'bg-white border-slate-200 text-slate-600'
-                        }`}
+                          }`}
                       >
                         <input
                           type="checkbox"
