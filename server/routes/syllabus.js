@@ -440,6 +440,25 @@ router.get('/submission/:id', requireAuth, async (req, res) => {
     const submission = await SyllabusSubmission.findById(req.params.id)
       .populate('facultyId', 'name email department');
     if (!submission) return res.status(404).json({ message: 'Course submission not found.' });
+
+    const branchId = req.query.branch ? getCanonicalDeptId(req.query.branch) : '';
+    if (branchId && submission.isCommon && Array.isArray(submission.branchVariants)) {
+      const variant = submission.branchVariants.find(
+        (v) => getCanonicalDeptId(v.departmentId) === branchId
+      );
+      if (variant) {
+        const resolved = submission.toObject ? submission.toObject() : { ...submission };
+        resolved.courseCode = variant.courseCode || resolved.courseCode;
+        resolved.courseTitle = variant.courseTitle || resolved.courseTitle;
+        resolved.syllabusData = {
+          ...(resolved.syllabusData || {}),
+          code: variant.courseCode || resolved.syllabusData?.code || resolved.courseCode,
+          title: variant.courseTitle || resolved.syllabusData?.title || resolved.courseTitle,
+        };
+        return res.json(resolved);
+      }
+    }
+
     res.json(submission);
   } catch (err) {
     res.status(500).json({ message: 'Error loading course submission.' });

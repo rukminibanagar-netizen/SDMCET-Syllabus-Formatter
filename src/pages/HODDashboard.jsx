@@ -59,6 +59,8 @@ const createEmptyAssignRow = () => ({
   variantsByDept: {},
 });
 
+const DEPT_PLACEHOLDER_REGEX = /\{(SUFFIX|STREAM|DEPT|BRANCH|CODE|CS|IS|EC|EE|ME|CV|AI|CH)\}/gi;
+
 const resolvePatternVariant = (row, branch) => {
   const manual = row.variantsByDept?.[branch.id] || {};
   const baseCode = String(row.courseCode || '').trim().toUpperCase();
@@ -66,19 +68,39 @@ const resolvePatternVariant = (row, branch) => {
   const codePattern = String(row.codePattern || '').trim().toUpperCase();
   const titlePattern = String(row.titlePattern || '').trim();
 
-  const suffix = branch.courseCodeSuffix || branch.code || branch.id.toUpperCase();
-  const stream = branch.stream || branch.code || branch.name;
+  // Starting 2-letter short code: CS, IS, EC, EE, ME, CV, AI, CH
+  const twoLetter = (
+    branch.courseCodeSuffix ||
+    String(branch.code || branch.id || '').slice(0, 2)
+  ).toUpperCase();
+  const stream = branch.stream || twoLetter;
 
   let autoCode = '';
   if (codePattern) {
-    autoCode = codePattern.replace(/\{SUFFIX\}/gi, suffix);
+    autoCode = codePattern.replace(DEPT_PLACEHOLDER_REGEX, twoLetter);
   } else if (baseCode) {
-    autoCode = (row.appliesTo || []).length === 1 ? baseCode : `${baseCode}-${branch.code}`;
+    if (DEPT_PLACEHOLDER_REGEX.test(baseCode)) {
+      DEPT_PLACEHOLDER_REGEX.lastIndex = 0;
+      autoCode = baseCode.replace(DEPT_PLACEHOLDER_REGEX, twoLetter);
+    } else if ((row.appliesTo || []).length === 1) {
+      autoCode = baseCode;
+    } else {
+      const trailingDigitsMatch = baseCode.match(/^([A-Z0-9]*[A-Z])(\d+)$/i);
+      autoCode = trailingDigitsMatch
+        ? `${trailingDigitsMatch[1]}${twoLetter}${trailingDigitsMatch[2]}`
+        : `${baseCode}${twoLetter}`;
+    }
   }
+  DEPT_PLACEHOLDER_REGEX.lastIndex = 0;
 
-  const autoTitle = titlePattern
-    ? titlePattern.replace(/\{STREAM\}/gi, stream)
-    : baseTitle;
+  let autoTitle = baseTitle;
+  if (titlePattern) {
+    autoTitle = titlePattern.replace(DEPT_PLACEHOLDER_REGEX, stream);
+  } else if (baseTitle && DEPT_PLACEHOLDER_REGEX.test(baseTitle)) {
+    DEPT_PLACEHOLDER_REGEX.lastIndex = 0;
+    autoTitle = baseTitle.replace(DEPT_PLACEHOLDER_REGEX, stream);
+  }
+  DEPT_PLACEHOLDER_REGEX.lastIndex = 0;
 
   return {
     departmentId: branch.id,
@@ -1635,7 +1657,7 @@ export default function HODDashboard() {
                               </td>
                               <td className="p-4 text-right">
                                 <a
-                                  href={`/syllabus/${cc.category || 'ug'}/${cc.ownerDepartment || 'bsh'}/${cc.semester}/${cc.schemeId || selectedScheme}/${cc._id}?mode=view`}
+                                  href={`/syllabus/${cc.category || 'ug'}/${cc.ownerDepartment || 'bsh'}/${cc.semester}/${cc.schemeId || selectedScheme}/${cc._id}?mode=view&branch=${encodeURIComponent(myDept.id)}&code=${encodeURIComponent(cc.courseCode || '')}&title=${encodeURIComponent(cc.courseTitle || '')}`}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
@@ -2535,11 +2557,11 @@ export default function HODDashboard() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                               <div>
                                 <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                                  Code pattern (optional, uses {'{SUFFIX}'})
+                                  Code pattern (optional, uses {'{SUFFIX}'} / {'{CS}'})
                                 </label>
                                 <input
                                   type="text"
-                                  placeholder="e.g. 22MAT{SUFFIX}31"
+                                  placeholder="e.g. 26UMAT{CS}11"
                                   value={row.codePattern || ''}
                                   onChange={(e) => handleAssignRowChange(idx, 'codePattern', e.target.value)}
                                   className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-mono focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -2547,11 +2569,11 @@ export default function HODDashboard() {
                               </div>
                               <div>
                                 <label className="block text-[10px] font-bold text-slate-500 mb-1">
-                                  Title pattern (optional, uses {'{STREAM}'})
+                                  Title pattern (optional, uses {'{STREAM}'} / {'{CS}'})
                                 </label>
                                 <input
                                   type="text"
-                                  placeholder="e.g. Engineering Mathematics-III ({STREAM})"
+                                  placeholder="e.g. Mathematics -I for {CS} stream"
                                   value={row.titlePattern || ''}
                                   onChange={(e) => handleAssignRowChange(idx, 'titlePattern', e.target.value)}
                                   className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-orange-500"

@@ -60,7 +60,18 @@ function NotFound({ message }) {
 }
 
 // The Syllabus Studio (the editor page from the reference project)
-function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnlyMode, assignedCodeParam }) {
+function Studio({
+  type,
+  currentDept,
+  sem,
+  scheme,
+  storageKey,
+  courseId,
+  readOnlyMode,
+  assignedCodeParam,
+  branchParam = '',
+  previewTitleParam = '',
+}) {
   const { user } = useAuth();
   const navigate = useNavigate();
 
@@ -137,14 +148,20 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
     if (courseId && courseId !== 'new' && courseId !== 'default') {
       const endpoint = courseId.startsWith('draft-')
         ? null
-        : `${API_URL}/syllabus/submission/${courseId}`;
+        : `${API_URL}/syllabus/submission/${courseId}${branchParam ? `?branch=${encodeURIComponent(branchParam)}` : ''}`;
 
       if (endpoint && token) {
         fetch(endpoint, { headers: { Authorization: `Bearer ${token}` } })
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
             if (data && data.syllabusData) {
-              setCourse(hydrateLoadedCourse(data.syllabusData));
+              let loaded = hydrateLoadedCourse(data.syllabusData);
+              if (readOnlyMode && (branchParam || assignedCodeParam || previewTitleParam)) {
+                const resolvedCode = data.courseCode || assignedCodeParam || loaded.code;
+                const resolvedTitle = data.courseTitle || previewTitleParam || loaded.title;
+                loaded = { ...loaded, code: resolvedCode, title: resolvedTitle };
+              }
+              setCourse(loaded);
               setSubmissionStatus(data.status);
               setHodRemarks(data.hodRemarks || '');
               const facultyObjId = data.facultyId?._id || data.facultyId;
@@ -350,7 +367,8 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
     }
   };
 
-  const footerLeft = `${yearLabel({ category: type, sem, dept: currentDept })}: 2026-27`;
+  const footerDept = (branchParam && getAnyDepartmentById(branchParam)) || currentDept;
+  const footerLeft = `${yearLabel({ category: type, sem, dept: footerDept })}: 2026-27`;
 
   // Ingestion from pasted text
   const handleTextParse = () => {
@@ -849,6 +867,8 @@ export default function SyllabusStudio() {
   const [searchParams] = useSearchParams();
   const readOnlyMode = searchParams.get('mode') === 'view';
   const assignedCodeParam = (searchParams.get('code') || '').trim().toUpperCase();
+  const branchParam = (searchParams.get('branch') || '').trim();
+  const previewTitleParam = (searchParams.get('title') || '').trim();
   const { user } = useAuth();
 
   const type = category === 'pg' ? 'pg' : 'ug';
@@ -879,6 +899,8 @@ export default function SyllabusStudio() {
       courseId={effectiveCourseId}
       readOnlyMode={readOnlyMode}
       assignedCodeParam={assignedCodeParam}
+      branchParam={branchParam}
+      previewTitleParam={previewTitleParam}
       storageKey={storageKey}
     />
   );
