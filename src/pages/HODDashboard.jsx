@@ -346,6 +346,8 @@ export default function HODDashboard() {
   const [pendingFaculty, setPendingFaculty] = useState([]);
   const [approvedFaculty, setApprovedFaculty] = useState([]);
   const [facultyActionLoadingId, setFacultyActionLoadingId] = useState(null);
+  const [deletingSubmissionId, setDeletingSubmissionId] = useState(null);
+  const [deletingFacultyId, setDeletingFacultyId] = useState(null);
 
   // Subject assignment tab state (isolated from existing tabs)
   const [assignments, setAssignments] = useState([]);
@@ -614,6 +616,98 @@ export default function HODDashboard() {
       setFacultyActionLoadingId(null);
     }
   };
+
+  const canHodManageSubmission = (sub) => {
+    if (!sub) return false;
+    if (user?.role === 'admin') return true;
+    const currentUserId = user?.id || user?._id;
+    return sub.reviewerHodId
+      ? Boolean(currentUserId) && String(sub.reviewerHodId) === String(currentUserId)
+      : doDepartmentsMatch(user?.department, sub.department) ||
+          doDepartmentsMatch(user?.department, sub.departmentName) ||
+          isMyDepartment;
+  };
+
+  const handleDeleteSubmission = async (sub) => {
+    if (!sub?._id) return;
+    if (!canHodManageSubmission(sub)) {
+      setError(`Permission denied: You can only delete submissions in ${user?.department || 'your own department'}.`);
+      return;
+    }
+    if (!window.confirm(`Are you sure you want to delete this submission (${sub.courseCode} — ${sub.courseTitle})?`)) {
+      return;
+    }
+    setDeletingSubmissionId(sub._id);
+    setError('');
+    setMessage('');
+    try {
+      const res = await fetch(`${API_URL}/syllabus/hod/submissions/${sub._id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Delete failed.');
+
+      setSubmissions((prev) => {
+        const remaining = prev.filter((item) => item._id !== sub._id);
+        const stillHasCode = remaining.some((item) => item.courseCode === sub.courseCode);
+        if (!stillHasCode) {
+          setSelectedCourseCodes((codes) => {
+            const nextCodes = codes.filter((c) => c !== sub.courseCode);
+            restoredCoursesRef.current = nextCodes;
+            return nextCodes;
+          });
+        }
+        return remaining;
+      });
+      setMessage(data.message || `Deleted ${sub.courseCode}.`);
+      await Promise.all([loadDepartmentData(), loadAssignments()]);
+    } catch (err) {
+      setError(err.message || 'Failed to delete submission.');
+    } finally {
+      setDeletingSubmissionId(null);
+    }
+  };
+
+  const handleDeleteFaculty = async (faculty) => {
+    if (!faculty?._id) return;
+    if (!window.confirm(`Are you sure you want to delete this faculty member (${faculty.name} — ${faculty.email})?`)) {
+      return;
+    }
+    setDeletingFacultyId(faculty._id);
+    setError('');
+    setMessage('');
+    try {
+      const res = await fetch(`${API_URL}/syllabus/hod/faculty/${faculty._id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Delete failed.');
+
+      setApprovedFaculty((prev) => prev.filter((item) => item._id !== faculty._id));
+      setAllApprovedFaculty((prev) => prev.filter((item) => item._id !== faculty._id));
+      setMessage(data.message || `Faculty member ${faculty.name} removed.`);
+      await Promise.all([loadDepartmentData(), loadAssignments()]);
+    } catch (err) {
+      setError(err.message || 'Failed to delete faculty member.');
+    } finally {
+      setDeletingFacultyId(null);
+    }
+  };
+
+  const renderSubmissionDeleteButton = (sub, canDelete) => (
+    <button
+      type="button"
+      onClick={() => handleDeleteSubmission(sub)}
+      disabled={!canDelete || deletingSubmissionId === sub._id}
+      title={canDelete ? 'Delete' : `Disabled: Only the ${sub.departmentName || myDept.name} HOD can delete this subject.`}
+      aria-label="Delete"
+      className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer inline-flex items-center justify-center align-middle disabled:opacity-40 disabled:cursor-not-allowed"
+    >
+      <Trash2 className="w-4 h-4" />
+    </button>
+  );
 
   const loadAllApprovedFaculty = async () => {
     setAllApprovedLoading(true);
@@ -1049,16 +1143,7 @@ export default function HODDashboard() {
   // Handle Review (Approve or Reject course)
   const handleReviewSubmission = async (action) => {
     if (!reviewModalCourse) return;
-    const currentUserId = user?.id || user?._id;
-    const isCourseMyDept =
-      user?.role === 'admin' ||
-      (reviewModalCourse.reviewerHodId
-        ? Boolean(currentUserId) && String(reviewModalCourse.reviewerHodId) === String(currentUserId)
-        : doDepartmentsMatch(user?.department, reviewModalCourse.department) ||
-        doDepartmentsMatch(user?.department, reviewModalCourse.departmentName) ||
-        isMyDepartment);
-
-    if (!isCourseMyDept) {
+    if (!canHodManageSubmission(reviewModalCourse)) {
       setError(`Permission denied: You can only review and action courses in ${user?.department || 'your own department'}.`);
       setReviewModalCourse(null);
       return;
@@ -1604,7 +1689,7 @@ export default function HODDashboard() {
                                   <span className="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">Draft</span>
                                 )}
                               </td>
-                              <td className="p-4 text-right space-x-2">
+                              <td className="p-4 text-right whitespace-nowrap space-x-2">
                                 <a
                                   href={`/syllabus/${sub.category || 'ug'}/${myDept.id}/${sub.semester}/${sub.schemeId || '2022'}/${sub._id}`}
                                   target="_blank"
@@ -1625,6 +1710,7 @@ export default function HODDashboard() {
                                   <Eye className="w-3.5 h-3.5" />
                                   <span>Review & Action</span>
                                 </button>
+                                {renderSubmissionDeleteButton(sub, canHodManageSubmission(sub))}
                               </td>
                             </tr>
                           ))}
@@ -1821,7 +1907,7 @@ export default function HODDashboard() {
                                       </span>
                                     )}
                                   </td>
-                                  <td className="p-4 text-right space-x-2">
+                                  <td className="p-4 text-right whitespace-nowrap space-x-2">
                                     <a
                                       href={`/syllabus/${category}/${myDept.id}/${sub.semester}/${sub.schemeId || selectedScheme}/${sub._id}`}
                                       target="_blank"
@@ -1833,42 +1919,36 @@ export default function HODDashboard() {
                                       <span>Print PDF</span>
                                     </a>
                                     {(() => {
-                                      const currentUserId = user?.id || user?._id;
-                                      const isCourseMyDept =
-                                        user?.role === 'admin' ||
-                                        (sub.reviewerHodId
-                                          ? Boolean(currentUserId) && String(sub.reviewerHodId) === String(currentUserId)
-                                          : doDepartmentsMatch(user?.department, sub.department) ||
-                                          doDepartmentsMatch(user?.department, sub.departmentName) ||
-                                          isMyDepartment);
-
-                                      if (isCourseMyDept) {
-                                        return (
-                                          <button
-                                            type="button"
-                                            onClick={() => {
-                                              setReviewModalCourse(sub);
-                                              setRemarks(sub.hodRemarks || '');
-                                            }}
-                                            className="px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                                            title="Review and approve or request revision for this course"
-                                          >
-                                            <Eye className="w-3.5 h-3.5" />
-                                            <span>Review & Action</span>
-                                          </button>
-                                        );
-                                      }
+                                      const isCourseMyDept = canHodManageSubmission(sub);
 
                                       return (
-                                        <button
-                                          type="button"
-                                          disabled
-                                          className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold inline-flex items-center gap-1.5 border border-slate-200 cursor-not-allowed opacity-60"
-                                          title={`Disabled: Only the ${sub.departmentName || myDept.name} HOD can review, approve, or reject this subject.`}
-                                        >
-                                          <Lock className="w-3.5 h-3.5 text-slate-400" />
-                                          <span>Review & Action (Disabled)</span>
-                                        </button>
+                                        <>
+                                          {isCourseMyDept ? (
+                                            <button
+                                              type="button"
+                                              onClick={() => {
+                                                setReviewModalCourse(sub);
+                                                setRemarks(sub.hodRemarks || '');
+                                              }}
+                                              className="px-3 py-1.5 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                                              title="Review and approve or request revision for this course"
+                                            >
+                                              <Eye className="w-3.5 h-3.5" />
+                                              <span>Review & Action</span>
+                                            </button>
+                                          ) : (
+                                            <button
+                                              type="button"
+                                              disabled
+                                              className="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-400 text-xs font-bold inline-flex items-center gap-1.5 border border-slate-200 cursor-not-allowed opacity-60"
+                                              title={`Disabled: Only the ${sub.departmentName || myDept.name} HOD can review, approve, or reject this subject.`}
+                                            >
+                                              <Lock className="w-3.5 h-3.5 text-slate-400" />
+                                              <span>Review & Action (Disabled)</span>
+                                            </button>
+                                          )}
+                                          {renderSubmissionDeleteButton(sub, isCourseMyDept)}
+                                        </>
                                       );
                                     })()}
                                   </td>
@@ -2512,6 +2592,7 @@ export default function HODDashboard() {
                       <th className="p-4">Email</th>
                       <th className="p-4">Status</th>
                       <th className="p-4">Approved On</th>
+                      <th className="p-4 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -2526,6 +2607,18 @@ export default function HODDashboard() {
                         </td>
                         <td className="p-4 text-slate-400">
                           {f.approvedAt ? new Date(f.approvedAt).toLocaleDateString() : 'Yes'}
+                        </td>
+                        <td className="p-4 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteFaculty(f)}
+                            disabled={deletingFacultyId === f._id}
+                            title="Delete"
+                            aria-label="Delete"
+                            className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer inline-flex items-center justify-center align-middle disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </td>
                       </tr>
                     ))}

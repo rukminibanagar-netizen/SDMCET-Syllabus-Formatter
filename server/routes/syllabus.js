@@ -1529,6 +1529,47 @@ router.patch('/hod/faculty-requests/:id/:action', requireAuth, requireHOD, async
   }
 });
 
+// DELETE /api/syllabus/hod/faculty/:id - HOD removes an active faculty member in their department
+router.delete('/hod/faculty/:id', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid faculty ID.' });
+    }
+
+    const facultyUser = await User.findById(id);
+    if (!facultyUser) {
+      return res.status(404).json({ message: 'Faculty member not found.' });
+    }
+    if (String(facultyUser._id) === String(req.user._id)) {
+      return res.status(400).json({ message: 'You cannot delete your own account.' });
+    }
+    if (facultyUser.role !== 'faculty') {
+      return res.status(400).json({ message: 'Only faculty accounts can be deleted from this list.' });
+    }
+
+    const isAuthorized =
+      req.user.role === 'admin' ||
+      doDepartmentsMatch(req.user.department, facultyUser.department);
+    if (!isAuthorized) {
+      return res.status(403).json({
+        message: `Permission denied: As HOD of ${req.user.department}, you can only remove faculty members in your own department.`,
+      });
+    }
+
+    await CourseAssignment.deleteMany({ facultyId: facultyUser._id });
+    await User.findByIdAndDelete(id);
+
+    res.json({
+      success: true,
+      message: `Faculty member ${facultyUser.name} has been removed.`,
+    });
+  } catch (err) {
+    console.error('Error deleting department faculty:', err);
+    res.status(500).json({ message: 'Error deleting faculty member.' });
+  }
+});
+
 // GET /api/syllabus/hod/submissions - Get all faculty submissions for HOD's department
 router.get('/hod/submissions', requireAuth, requireHOD, async (req, res) => {
   try {
@@ -1646,6 +1687,17 @@ router.get('/hod/common-courses', requireAuth, requireHOD, async (req, res) => {
   }
 });
 
+function isSubmissionAuthorizedForHod(reqUser, submission) {
+  if (reqUser.role === 'admin') return true;
+  if (submission.reviewerHodId) {
+    return String(submission.reviewerHodId) === String(reqUser._id);
+  }
+  return (
+    doDepartmentsMatch(reqUser.department, submission.department) ||
+    doDepartmentsMatch(reqUser.department, submission.departmentName)
+  );
+}
+
 // PATCH /api/syllabus/hod/review/:id - HOD approves or requests revision
 router.patch('/hod/review/:id', requireAuth, requireHOD, async (req, res) => {
   try {
@@ -1661,12 +1713,7 @@ router.patch('/hod/review/:id', requireAuth, requireHOD, async (req, res) => {
 
     // Reviewer rule: if reviewerHodId is set on a submission, ONLY the assigning HOD (or admin) can review it;
     // otherwise fall back to matching department HOD for backward compatibility.
-    const isAuthorized =
-      req.user.role === 'admin' ||
-      (submission.reviewerHodId
-        ? String(submission.reviewerHodId) === String(req.user._id)
-        : doDepartmentsMatch(req.user.department, submission.department) ||
-          doDepartmentsMatch(req.user.department, submission.departmentName));
+    const isAuthorized = isSubmissionAuthorizedForHod(req.user, submission);
 
     if (!isAuthorized) {
       return res.status(403).json({
@@ -1692,6 +1739,36 @@ router.patch('/hod/review/:id', requireAuth, requireHOD, async (req, res) => {
     });
   } catch (err) {
     res.status(500).json({ message: 'Error reviewing submission.' });
+  }
+});
+
+// DELETE /api/syllabus/hod/submissions/:id - HOD deletes a faculty submission in their department
+router.delete('/hod/submissions/:id', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid submission ID.' });
+    }
+
+    const submission = await SyllabusSubmission.findById(id);
+    if (!submission) {
+      return res.status(404).json({ message: 'Submission not found.' });
+    }
+
+    if (!isSubmissionAuthorizedForHod(req.user, submission)) {
+      return res.status(403).json({
+        message: `Permission denied: As HOD of ${req.user.department}, you can only delete submissions in your own department.`,
+      });
+    }
+
+    await SyllabusSubmission.findByIdAndDelete(id);
+    res.json({
+      success: true,
+      message: `Course submission ${submission.courseCode} deleted.`,
+    });
+  } catch (err) {
+    console.error('Error deleting submission by HOD:', err);
+    res.status(500).json({ message: 'Error deleting submission.' });
   }
 });
 
