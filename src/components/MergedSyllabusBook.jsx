@@ -3,6 +3,14 @@ import SyllabusDocument from './SyllabusDocument';
 import { Printer, Download } from 'lucide-react';
 import { API_URL } from '../api';
 import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
+import {
+  isScheme2026,
+  DEFAULT_POS_2026,
+  DEFAULT_WKS_2026,
+  DEFAULT_SDGS_2026,
+  parseLtpsl2026,
+} from '../constants/schemeConfigs';
+import Scheme2026TablePage, { buildScheme2026Pages } from './Scheme2026Table';
 
 // Roman numerals for semesters & years
 const ROMAN_SEMS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
@@ -475,9 +483,10 @@ function computeFooterText(book, myDept, selectedYear) {
 }
 
 // Helper to determine a course's semester reliably
-function getCourseSem(c) {
+function getCourseSem(c, schemeId) {
   if (c?.semester) return Number(c.semester);
   if (c?.syllabusData?.semester) return Number(c.syllabusData.semester);
+  if (isScheme2026(schemeId || c?.schemeId || c?.scheme)) return 1;
   const code = c?.code || c?.courseCode || '';
   const m = code.match(/22[A-Z0-9]{3,5}([1-8])\d{2}/i);
   if (m) return parseInt(m[1], 10);
@@ -485,7 +494,42 @@ function getCourseSem(c) {
 }
 
 // Helper to calculate pages per course
-function getCoursePageCount(course) {
+function getCoursePageCount(course, schemeId) {
+  if (isScheme2026(schemeId || course?.schemeId || course?.scheme)) {
+    const hasUnits = Boolean(course?.units && course.units.length > 0);
+    const hasPractical = Boolean(course?.practicalList && course.practicalList.length > 0);
+    const hasProject = Boolean(
+      (course?.conductionList && course.conductionList.length > 0) ||
+      (course?.assessmentParameters && course.assessmentParameters.length > 0)
+    );
+    const hasNonUnit = Boolean(course?.nonUnitContents && course.nonUnitContents.length > 0);
+    const isLabCourse =
+      (hasPractical || (course?.code && String(course.code).toUpperCase().includes('L'))) &&
+      !hasUnits &&
+      !hasProject;
+    const totalContentLength =
+      (course?.units || []).reduce((sum, u) => sum + (u.content || '').length + (u.title || '').length, 0) +
+      (course?.practicalList || []).reduce((sum, p) => sum + (p || '').length, 0) +
+      (course?.conductionList || []).reduce((sum, g) => sum + (g || '').length, 0) +
+      (course?.generalInstructions || []).reduce((sum, i) => sum + (i || '').length, 0);
+    const isHeavyContent = (course?.units || []).length >= 3 || hasProject || totalContentLength > 550;
+    const hasPage3Content = Boolean(
+      (course?.references && course.references.filter(Boolean).length > 0) ||
+      (course?.webResources && course.webResources.length > 0) ||
+      (course?.evaluationProcedures && course.evaluationProcedures.length > 0) ||
+      (course?.assessmentParameters && course.assessmentParameters.length > 0) ||
+      course?.ctaAssignments ||
+      (course?.ctaList && course.ctaList.length > 0) ||
+      course?.evaluationScheme
+    );
+    const hasPage3 =
+      !isLabCourse &&
+      (hasProject ||
+        (hasUnits && isHeavyContent && hasPage3Content) ||
+        (hasNonUnit && totalContentLength > 600 && hasPage3Content));
+    return hasPage3 ? 3 : hasUnits || hasPractical || hasProject || hasNonUnit || hasPage3Content ? 2 : 1;
+  }
+
   const hasUnits = Boolean(course?.units && course.units.length > 0);
   const totalUnitLength = (course?.units || []).reduce(
     (sum, u) => sum + (u.content || '').length + (u.title || '').length,
@@ -504,6 +548,39 @@ function getCoursePageCount(course) {
 // Normalize course fields so SyllabusDocument displays all information properly
 function normalizeCourse(c, book, myDept) {
   if (!c) return {};
+  if (isScheme2026(book?.schemeId || c.schemeId || c.scheme)) {
+    const ltpsl = parseLtpsl2026(c);
+    return {
+      ...c,
+      code: c.code || c.courseCode || '',
+      title: c.title || c.courseTitle || '',
+      credits: c.credits !== undefined ? c.credits : (c.courseCredits !== undefined ? c.courseCredits : 3),
+      lectureHours: ltpsl.l,
+      tutorialHours: ltpsl.t,
+      practicalHours: ltpsl.p,
+      selfLearningHours: ltpsl.sl,
+      totalHours: ltpsl.total,
+      ltpsl: ltpsl.ltpsl,
+      ltp: ltpsl.parenLtpsl,
+      contactHours: ltpsl.total,
+      semester: c.semester || book?.semester || 1,
+      schemeId: '2026',
+      department: myDept?.name || book?.departmentName || book?.department || '',
+      departmentCode: myDept?.code || '',
+      clos: c.clos || [],
+      cos: c.cos || [],
+      poPsoMapping: c.poPsoMapping || {},
+      prerequisites: c.prerequisites || 'None',
+      units: c.units || [],
+      references: c.references || [],
+      ctaAssignments: c.ctaAssignments || '',
+      ctaIntro: c.ctaIntro,
+      ctaList: c.ctaList,
+      ctaNotes: c.ctaNotes,
+      evaluationScheme: c.evaluationScheme,
+      prereqPlacement: c.prereqPlacement || 'auto',
+    };
+  }
   return {
     ...c,
     code: c.code || c.courseCode || '',
@@ -564,6 +641,29 @@ function getCourseTypeCategory(course) {
   return 'PCC';
 }
 
+function renderPrefixedLine2026(text, twoColons = false) {
+  const str = String(text || '');
+  const firstColon = str.indexOf(':');
+  if (firstColon === -1) return str;
+  if (twoColons) {
+    const secondColon = str.indexOf(':', firstColon + 1);
+    if (secondColon !== -1 && secondColon < 65) {
+      return (
+        <>
+          <strong className="font-bold">{str.slice(0, secondColon + 1)}</strong>
+          {str.slice(secondColon + 1)}
+        </>
+      );
+    }
+  }
+  return (
+    <>
+      <strong className="font-bold">{str.slice(0, firstColon + 1)}</strong>
+      {str.slice(firstColon + 1)}
+    </>
+  );
+}
+
 export default function MergedSyllabusBook({
   book,
   myDept,
@@ -573,13 +673,15 @@ export default function MergedSyllabusBook({
 }) {
   if (!book) return null;
 
+  const is2026 = isScheme2026(book.schemeId);
+
   // Render all courses sorted by semester then course code as the single source of truth from database
   const courses = (book.mergedSyllabusData || [])
     .slice()
-    .sort((a, b) => Number(a.semester || 5) - Number(b.semester || 5) || (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || ''));
+    .sort((a, b) => Number(a.semester || (is2026 ? 1 : 5)) - Number(b.semester || (is2026 ? 1 : 5)) || (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || ''));
 
-  const semNum = book.semester || 5;
-  const currentYear = selectedYear || book.year || Math.ceil(semNum / 2) || 3;
+  const semNum = book.semester || (is2026 ? (courses[0]?.semester || 1) : 5);
+  const currentYear = selectedYear || book.year || Math.ceil(semNum / 2) || (is2026 ? 1 : 3);
   const footerText = computeFooterText(book, myDept, currentYear);
   const currentAy = getCurrentAcademicYear();
 
@@ -633,19 +735,28 @@ export default function MergedSyllabusBook({
     </colgroup>
   );
 
-  // Build scheme pages for all target semesters dynamically
-  let currentSchemePageNum = 7;
+  // Front-matter page count: 7 for 2026 Scheme (Cover, Cert, College, Dept, POs 1-11, WK1-9, SDG1-17), 6 for 2022 Scheme
+  const frontMatterPages = is2026 ? 7 : 6;
+  let currentSchemePageNum = frontMatterPages + 1;
   const allSemesterSchemePages = targetSems.map((semVal) => {
     const semCourses = targetSems.length === 1
       ? courses
-      : courses.filter((c) => getCourseSem(c) === Number(semVal));
-    const pages = buildSchemePages({
-      semesterVal: semVal,
-      semCourses,
-      deptName,
-      currentAy,
-      deptFallback: myDept?.code || book?.department?.toUpperCase() || 'CSE',
-    });
+      : courses.filter((c) => getCourseSem(c, book.schemeId) === Number(semVal));
+    const pages = is2026
+      ? buildScheme2026Pages({
+          semesterVal: semVal,
+          semCourses,
+          deptName,
+          currentAy,
+          preContent,
+        }).pages
+      : buildSchemePages({
+          semesterVal: semVal,
+          semCourses,
+          deptName,
+          currentAy,
+          deptFallback: myDept?.code || book?.department?.toUpperCase() || 'CSE',
+        });
     const numberedPages = pages.map((p) => {
       const pNum = currentSchemePageNum++;
       return { ...p, pageNum: pNum, semVal };
@@ -653,12 +764,12 @@ export default function MergedSyllabusBook({
     return { semVal, pages: numberedPages };
   });
 
-  const totalSchemePages = currentSchemePageNum - 7;
+  const totalSchemePages = currentSchemePageNum - (frontMatterPages + 1);
   const courseStartPages = [];
-  let nextStart = 7 + totalSchemePages;
+  let nextStart = frontMatterPages + 1 + totalSchemePages;
   courses.forEach((c) => {
     courseStartPages.push(nextStart);
-    nextStart += getCoursePageCount(c);
+    nextStart += getCoursePageCount(c, book.schemeId);
   });
 
   // Top header capsule component
@@ -759,9 +870,26 @@ export default function MergedSyllabusBook({
             <div className="bos-h1 text-slate-900 uppercase tracking-tight pt-1">
               {semRoman} Semester {degree}
             </div>
-            <div className="bos-h2 text-orange-600 pt-1">
-              Department of {deptName}
-            </div>
+            {is2026 ? (
+              <div className="s26-cover-stream-branch space-y-1 pt-2">
+                <div>
+                  <span className="s26-cover-label">Stream:</span>
+                  <strong className="font-bold">
+                    {preContent?.scheme2026?.stream || deptName}
+                  </strong>
+                </div>
+                <div>
+                  <span className="s26-cover-label">Branch:</span>
+                  <strong className="font-bold">
+                    {preContent?.scheme2026?.branch || deptName}
+                  </strong>
+                </div>
+              </div>
+            ) : (
+              <div className="bos-h2 text-orange-600 pt-1">
+                Department of {deptName}
+              </div>
+            )}
           </div>
 
           {/* Emblem Logo */}
@@ -773,24 +901,42 @@ export default function MergedSyllabusBook({
             />
           </div>
 
-          {/* College Information & Footer Maroon Contact Box */}
-          <div className="space-y-4 max-w-2xl">
-            <h2 className="bos-h2 text-slate-900 uppercase tracking-wide">
-              Shri Dharmasthala Manjunatheshwara College of Engineering & Technology, Dharwad – 580 002
-            </h2>
-            <p className="bos-small font-bold text-slate-700 tracking-wide">
-              (An Autonomous Institution approved by AICTE & Affiliated to VTU, Belagavi)
-            </p>
-
-            {/* Address Box */}
-            <div className="bos-small mt-6 border-2 border-slate-800 px-6 py-2.5 rounded-lg font-semibold text-slate-800 space-x-4 inline-block">
-              <span>Ph: 0836-2447465</span>
-              <span>•</span>
-              <span>Fax: 0836-2464638</span>
-              <span>•</span>
-              <span>Web: www.sdmcet.ac.in</span>
+          {/* College Information & Footer Contact Box */}
+          {is2026 ? (
+            <div className="s26-cover-college-box space-y-2 text-center">
+              <h2 className="bos-h2 text-slate-900 uppercase tracking-wide">
+                Shri Dharmasthala Manjunatheshwara College of Engineering & Technology, Dharwad – 580 002
+              </h2>
+              <p className="bos-small font-bold text-slate-700 tracking-wide">
+                (An Autonomous Institution approved by AICTE & Affiliated to VTU, Belagavi)
+              </p>
+              <div className="bos-small pt-1 font-semibold text-slate-800 space-x-4">
+                <span>Ph: 0836-2447465</span>
+                <span>•</span>
+                <span>Fax: 0836-2464638</span>
+                <span>•</span>
+                <span>Web: www.sdmcet.ac.in</span>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="space-y-4 max-w-2xl">
+              <h2 className="bos-h2 text-slate-900 uppercase tracking-wide">
+                Shri Dharmasthala Manjunatheshwara College of Engineering & Technology, Dharwad – 580 002
+              </h2>
+              <p className="bos-small font-bold text-slate-700 tracking-wide">
+                (An Autonomous Institution approved by AICTE & Affiliated to VTU, Belagavi)
+              </p>
+
+              {/* Address Box */}
+              <div className="bos-small mt-6 border-2 border-slate-800 px-6 py-2.5 rounded-lg font-semibold text-slate-800 space-x-4 inline-block">
+                <span>Ph: 0836-2447465</span>
+                <span>•</span>
+                <span>Fax: 0836-2464638</span>
+                <span>•</span>
+                <span>Web: www.sdmcet.ac.in</span>
+              </div>
+            </div>
+          )}
         </div>
         {renderBookFooter(1)}
       </div>
@@ -966,135 +1112,233 @@ export default function MergedSyllabusBook({
         {renderBookFooter(4)}
       </div>
 
-      {/* =========================================================================
-          PAGE 5: Programme Outcomes (POs 1 to 10) (Page 5)
-          ========================================================================= */}
-      <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
-        Page 5 — Programme Outcomes (POs 1 to 10)
-      </div>
-      <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
-        {renderBookHeader()}
-        <div className="sdmcet-page-body flex-1 space-y-2 py-1">
-          <div className="bos-h2 text-slate-900 mb-1">
-            PROGRAMME OUTCOMES (POs) and Programme Specific Outcomes (PSOs)
+      {is2026 ? (
+        <>
+          {/* =========================================================================
+              PAGE 5 (2026): Programme Outcomes (PO1 to PO11 only)
+              ========================================================================= */}
+          <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
+            Page 5 — Program Outcomes (PO1 to PO11)
           </div>
-          <div className="font-bold text-slate-900 mb-1">
-            Program Outcomes (POs):
+          <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
+            {renderBookHeader()}
+            <div className="sdmcet-page-body flex-1 space-y-2 py-1 s26-po-page">
+              <div className="bos-h2 text-slate-900 mb-1">
+                Program Outcomes (POs):
+              </div>
+              <div className="space-y-1.5 text-justify text-slate-900">
+                {(preContent?.scheme2026?.pos?.length
+                  ? preContent.scheme2026.pos
+                  : DEFAULT_POS_2026
+                ).map((poLine, idx) => (
+                  <p key={idx}>{renderPrefixedLine2026(poLine, true)}</p>
+                ))}
+              </div>
+            </div>
+            {renderBookFooter(5)}
           </div>
 
-          <div className="space-y-1.5 text-justify text-slate-900">
-            <p>
-              <strong className="font-bold">1. Engineering knowledge:</strong> Apply the knowledge of mathematics, science, engineering fundamentals, and an engineering specialization to the solution of complex engineering problems.
-            </p>
-            <p>
-              <strong className="font-bold">2. Problem analysis:</strong> Identify, formulate, review research literature, and analyze complex engineering problems reaching substantiated conclusions using first principles of mathematics, natural sciences, and engineering sciences.
-            </p>
-            <p>
-              <strong className="font-bold">3. Design/development of solutions:</strong> Design solutions for complex engineering problems and design system components or processes that meet the specified needs with appropriate consideration for the public health and safety, and the cultural, societal, and environmental considerations.
-            </p>
-            <p>
-              <strong className="font-bold">4. Conduct investigations of complex problems:</strong> Use research-based knowledge and research methods including design of experiments, analysis and interpretation of data, and synthesis of the information to provide valid conclusions.
-            </p>
-            <p>
-              <strong className="font-bold">5. Modern tool usage:</strong> Create, select, and apply appropriate techniques, resources, and modern engineering and IT tools including prediction and modeling to complex engineering activities with an understanding of the limitations.
-            </p>
-            <p>
-              <strong className="font-bold">6. The engineer and society:</strong> Apply reasoning informed by the contextual knowledge to assess societal, health, safety, legal and cultural issues and the consequent responsibilities relevant to the professional engineering practice.
-            </p>
-            <p>
-              <strong className="font-bold">7. Environment and sustainability:</strong> Understand the impact of the professional engineering solutions in societal and environmental contexts, and demonstrate the knowledge of, and need for sustainable development.
-            </p>
-            <p>
-              <strong className="font-bold">8. Ethics:</strong> Apply ethical principles and commit to professional ethics and responsibilities and norms of the engineering practice.
-            </p>
-            <p>
-              <strong className="font-bold">9. Individual and team work:</strong> Function effectively as an individual, and as a member or leader in diverse teams, and in multidisciplinary settings.
-            </p>
-            <p>
-              <strong className="font-bold">10. Communication:</strong> Communicate effectively on complex engineering activities with the engineering community and with society at large, such as, being able to comprehend and write effective reports and design documentation, make effective presentations, and give and receive clear instructions.
-            </p>
+          {/* =========================================================================
+              PAGE 6 (2026): Knowledge and Attitude Profile (WK1 to WK9)
+              ========================================================================= */}
+          <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
+            Page 6 — Knowledge and Attitude Profile (WK)
           </div>
-        </div>
-        {renderBookFooter(5)}
-      </div>
-
-      {/* =========================================================================
-          PAGE 6: POs 11-12, PSOs 13-15, Board of Studies Committee (Page 6)
-          ========================================================================= */}
-      <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
-        Page 6 — POs 11-12, PSOs 13-15 & BoS Committee
-      </div>
-      <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
-        {renderBookHeader()}
-        <div className="sdmcet-page-body flex-1 space-y-3 py-1">
-          <div className="space-y-2 text-justify text-slate-900">
-            <p>
-              <strong className="font-bold">11. Project management and finance:</strong> Demonstrate knowledge and understanding of the engineering and management principles and apply these to one's own work, as a member and leader in a team, to manage projects and in multidisciplinary environments.
-            </p>
-            <p>
-              <strong className="font-bold">12. Life-long learning:</strong> Recognize the need for and have the preparation and ability to engage in independent and life-long learning in the broadest context of technological change.
-            </p>
+          <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
+            {renderBookHeader()}
+            <div className="sdmcet-page-body flex-1 space-y-2.5 py-1 s26-po-page">
+              <div className="bos-h2 text-slate-900 mb-1">
+                Knowledge and Attitude Profile (WK)
+              </div>
+              <div className="space-y-2 text-justify text-slate-900">
+                {(preContent?.scheme2026?.wks?.length
+                  ? preContent.scheme2026.wks
+                  : DEFAULT_WKS_2026
+                ).map((wkLine, idx) => (
+                  <p key={idx}>{renderPrefixedLine2026(wkLine, false)}</p>
+                ))}
+              </div>
+            </div>
+            {renderBookFooter(6)}
           </div>
 
-          <div className="pt-2">
-            <div className="font-bold text-slate-900 mb-1">
-              Program Specific outcomes (PSOs):
+          {/* =========================================================================
+              PAGE 7 (2026): Sustainable Development Goals (SDG1 to SDG17)
+              ========================================================================= */}
+          <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
+            Page 7 — Sustainable Development Goals
+          </div>
+          <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
+            {renderBookHeader()}
+            <div className="sdmcet-page-body flex-1 space-y-2.5 py-1">
+              <div className="bos-h2 text-slate-900 mb-2">
+                Sustainable Development Goals
+              </div>
+              <div className="s26-sdg-grid text-slate-900">
+                {(preContent?.scheme2026?.sdgs?.length
+                  ? preContent.scheme2026.sdgs
+                  : DEFAULT_SDGS_2026
+                ).map((sdgLine, idx) => (
+                  <p key={idx}>{renderPrefixedLine2026(sdgLine, false)}</p>
+                ))}
+              </div>
             </div>
-            <div className="space-y-2 text-justify text-slate-900">
-              <p>
-                <strong className="font-bold">13. System Inception and Elaboration to Build Smart Space:</strong> Conceptualize the smart real time system with appropriate software and/or hardware systems, system components and process/procedures through requirement analysis, modeling /design of the system using various architectural / design patterns, standard notations, procedures and algorithms.
-              </p>
-              <p>
-                <strong className="font-bold">14. System Construction:</strong> Implement the systems, procedures and processes using the state-of-the-art technologies, standards, tools and programming paradigms.
-              </p>
-              <p>
-                <strong className="font-bold">15. System Testing and Deployment:</strong> Verify and validate the systems, procedures and processes using various testing and verification techniques and tools.
-              </p>
+            {renderBookFooter(7)}
+          </div>
+        </>
+      ) : (
+        <>
+          {/* =========================================================================
+              PAGE 5: Programme Outcomes (POs 1 to 10) (Page 5)
+              ========================================================================= */}
+          <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
+            Page 5 — Programme Outcomes (POs 1 to 10)
+          </div>
+          <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
+            {renderBookHeader()}
+            <div className="sdmcet-page-body flex-1 space-y-2 py-1">
+              <div className="bos-h2 text-slate-900 mb-1">
+                PROGRAMME OUTCOMES (POs) and Programme Specific Outcomes (PSOs)
+              </div>
+              <div className="font-bold text-slate-900 mb-1">
+                Program Outcomes (POs):
+              </div>
+
+              <div className="space-y-1.5 text-justify text-slate-900">
+                <p>
+                  <strong className="font-bold">1. Engineering knowledge:</strong> Apply the knowledge of mathematics, science, engineering fundamentals, and an engineering specialization to the solution of complex engineering problems.
+                </p>
+                <p>
+                  <strong className="font-bold">2. Problem analysis:</strong> Identify, formulate, review research literature, and analyze complex engineering problems reaching substantiated conclusions using first principles of mathematics, natural sciences, and engineering sciences.
+                </p>
+                <p>
+                  <strong className="font-bold">3. Design/development of solutions:</strong> Design solutions for complex engineering problems and design system components or processes that meet the specified needs with appropriate consideration for the public health and safety, and the cultural, societal, and environmental considerations.
+                </p>
+                <p>
+                  <strong className="font-bold">4. Conduct investigations of complex problems:</strong> Use research-based knowledge and research methods including design of experiments, analysis and interpretation of data, and synthesis of the information to provide valid conclusions.
+                </p>
+                <p>
+                  <strong className="font-bold">5. Modern tool usage:</strong> Create, select, and apply appropriate techniques, resources, and modern engineering and IT tools including prediction and modeling to complex engineering activities with an understanding of the limitations.
+                </p>
+                <p>
+                  <strong className="font-bold">6. The engineer and society:</strong> Apply reasoning informed by the contextual knowledge to assess societal, health, safety, legal and cultural issues and the consequent responsibilities relevant to the professional engineering practice.
+                </p>
+                <p>
+                  <strong className="font-bold">7. Environment and sustainability:</strong> Understand the impact of the professional engineering solutions in societal and environmental contexts, and demonstrate the knowledge of, and need for sustainable development.
+                </p>
+                <p>
+                  <strong className="font-bold">8. Ethics:</strong> Apply ethical principles and commit to professional ethics and responsibilities and norms of the engineering practice.
+                </p>
+                <p>
+                  <strong className="font-bold">9. Individual and team work:</strong> Function effectively as an individual, and as a member or leader in diverse teams, and in multidisciplinary settings.
+                </p>
+                <p>
+                  <strong className="font-bold">10. Communication:</strong> Communicate effectively on complex engineering activities with the engineering community and with society at large, such as, being able to comprehend and write effective reports and design documentation, make effective presentations, and give and receive clear instructions.
+                </p>
+              </div>
             </div>
+            {renderBookFooter(5)}
           </div>
 
-          <div className="pt-2">
-            <div className="font-bold text-slate-900 mb-1">
-              Board of Studies (BoS) Committee:
-            </div>
-            <div className="pl-4 space-y-1 text-slate-800">
-              {(preContent.bosMembers && preContent.bosMembers.length > 0) ? (
-                preContent.bosMembers.map((m, i) => (
-                  <div key={i} className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
-                    <span>{m}</span>
-                  </div>
-                ))
-              ) : (
-                <>
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
-                    <span>Head of the Department, Chairman - Board of Studies</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
-                    <span>Subject Matter Experts & University Nominees (VTU Belagavi)</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
-                    <span>Industry Advisory Board Members & Alumni Nominees</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
-                    <span>Faculty Members of Department of {deptName}</span>
-                  </div>
-                </>
-              )}
-            </div>
+          {/* =========================================================================
+              PAGE 6: POs 11-12, PSOs 13-15, Board of Studies Committee (Page 6)
+              ========================================================================= */}
+          <div className="no-print text-xs text-slate-400 font-bold uppercase tracking-wider mb-2">
+            Page 6 — POs 11-12, PSOs 13-15 & BoS Committee
           </div>
-        </div>
-        {renderBookFooter(6)}
-      </div>
+          <div className="sdmcet-page sdmcet-doc-font" style={pageFont}>
+            {renderBookHeader()}
+            <div className="sdmcet-page-body flex-1 space-y-3 py-1">
+              <div className="space-y-2 text-justify text-slate-900">
+                <p>
+                  <strong className="font-bold">11. Project management and finance:</strong> Demonstrate knowledge and understanding of the engineering and management principles and apply these to one's own work, as a member and leader in a team, to manage projects and in multidisciplinary environments.
+                </p>
+                <p>
+                  <strong className="font-bold">12. Life-long learning:</strong> Recognize the need for and have the preparation and ability to engage in independent and life-long learning in the broadest context of technological change.
+                </p>
+              </div>
+
+              <div className="pt-2">
+                <div className="font-bold text-slate-900 mb-1">
+                  Program Specific outcomes (PSOs):
+                </div>
+                <div className="space-y-2 text-justify text-slate-900">
+                  <p>
+                    <strong className="font-bold">13. System Inception and Elaboration to Build Smart Space:</strong> Conceptualize the smart real time system with appropriate software and/or hardware systems, system components and process/procedures through requirement analysis, modeling /design of the system using various architectural / design patterns, standard notations, procedures and algorithms.
+                  </p>
+                  <p>
+                    <strong className="font-bold">14. System Construction:</strong> Implement the systems, procedures and processes using the state-of-the-art technologies, standards, tools and programming paradigms.
+                  </p>
+                  <p>
+                    <strong className="font-bold">15. System Testing and Deployment:</strong> Verify and validate the systems, procedures and processes using various testing and verification techniques and tools.
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <div className="font-bold text-slate-900 mb-1">
+                  Board of Studies (BoS) Committee:
+                </div>
+                <div className="pl-4 space-y-1 text-slate-800">
+                  {(preContent.bosMembers && preContent.bosMembers.length > 0) ? (
+                    preContent.bosMembers.map((m, i) => (
+                      <div key={i} className="flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
+                        <span>{m}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
+                        <span>Head of the Department, Chairman - Board of Studies</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
+                        <span>Subject Matter Experts & University Nominees (VTU Belagavi)</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
+                        <span>Industry Advisory Board Members & Alumni Nominees</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 bg-slate-700 rounded-full"></span>
+                        <span>Faculty Members of Department of {deptName}</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            </div>
+            {renderBookFooter(6)}
+          </div>
+        </>
+      )}
 
       {/* =========================================================================
           SCHEME OF TEACHING AND EXAMINATIONS (Dynamic pages per semester)
           ========================================================================= */}
       {allSemesterSchemePages.map(({ semVal, pages }) => {
+        if (is2026) {
+          return pages.map((page, pageIdx) => (
+            <Scheme2026TablePage
+              key={`scheme2026-sem-${semVal}-p-${pageIdx}`}
+              page={page}
+              pageIdx={pageIdx}
+              totalSemPages={pages.length}
+              semVal={semVal}
+              deptName={deptName}
+              category={book.category || 'ug'}
+              currentAy={currentAy}
+              isLastSchemePageInBook={
+                page.pageNum === frontMatterPages + totalSchemePages && courses.length === 0
+              }
+              pageFont={pageFont}
+              renderBookHeader={renderBookHeader}
+              renderBookFooter={renderBookFooter}
+            />
+          ));
+        }
         const semRomanSingle = ROMAN_SEMS[semVal] || String(semVal);
         return pages.map((page, pageIdx) => {
           const isFirstPageOfSem = pageIdx === 0;
@@ -1270,6 +1514,7 @@ export default function MergedSyllabusBook({
               </div>
               <SyllabusDocument
                 course={norm}
+                schemeId={book.schemeId}
                 footerLeft={footerText}
                 pageNumber={startPg}
                 editable={false}

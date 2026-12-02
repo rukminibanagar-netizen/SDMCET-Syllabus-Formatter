@@ -238,3 +238,86 @@ body {
   text-align: justify;
   color: #000000;
 }
+
+/* ============================================================================
+   2026 Scheme Additive Styles (scoped with .s26- so 2022 layout stays identical)
+   ============================================================================ */
+.s26-cover-stream-branch {
+  margin-top: 8px;
+  font-size: 0.95em;
+  line-height: 1.5;
+  color: #0f172a;
+}
+
+.s26-cover-label {
+  text-decoration: underline;
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.s26-cover-college-box {
+  border: 1.5px solid #000000;
+  padding: 10px 18px;
+  border-radius: 4px;
+  background-color: #ffffff;
+  max-width: 42rem;
+  width: 100%;
+}
+
+.s26-po-page {
+  font-size: 0.88em;
+  line-height: 1.32;
+}
+
+.s26-sdg-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 5px;
+  font-size: 0.94em;
+  line-height: 1.38;
+}
+
+.s26-scheme-title-block {
+  margin-bottom: 4px;
+}
+
+.s26-scheme-title-block .scheme-title-line {
+  font-size: 0.66em;
+  line-height: 1.18;
+}
+
+.s26-scheme-subtitle {
+  font-size: 0.58em;
+  font-weight: bold;
+  line-height: 1.18;
+  color: #000000;
+}
+
+.s26-scheme-table {
+  font-size: 0.55em;
+}
+
+.s26-scheme-table .scheme-th {
+  padding: 1.5px 2px;
+  line-height: 1.12;
+  font-size: 0.95em;
+}
+
+.s26-scheme-table .scheme-td {
+  padding: 1.5px 2.5px;
+  line-height: 1.14;
+}
+
+.s26-aicte-cell {
+  background-color: #ffffff;
+  color: #000000;
+  padding: 2px 4px;
+}
+
+.s26-footnote {
+  margin-top: 4px;
+  font-size: 0.56em;
+  line-height: 1.25;
+  color: #000000;
+  text-align: left;
+}

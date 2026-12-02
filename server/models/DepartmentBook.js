@@ -24,6 +24,7 @@ const departmentBookSchema = new mongoose.Schema(
       psos: { type: [String], default: [] },
       bosMembers: { type: [String], default: [] },
       schemeNote: { type: String, default: '' },
+      scheme2026: { type: mongoose.Schema.Types.Mixed },
     },
     courseSubmissions: [
       { type: mongoose.Schema.Types.ObjectId, ref: 'SyllabusSubmission' },

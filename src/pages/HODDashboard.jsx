@@ -7,6 +7,13 @@ import SyllabusDocument from '../components/SyllabusDocument';
 import MergedSyllabusBook from '../components/MergedSyllabusBook';
 import { doDepartmentsMatch } from '../utils/deptHelper';
 import {
+  isScheme2026,
+  buildDefaultPreContent2026,
+  DEFAULT_POS_2026,
+  DEFAULT_WKS_2026,
+  DEFAULT_SDGS_2026,
+} from '../constants/schemeConfigs';
+import {
   BookOpen, CheckCircle, XCircle, Clock, Send,
   FileText, Layers, AlertCircle, Eye, Check, X,
   RefreshCw, ChevronRight, BookmarkCheck, Award,
@@ -375,7 +382,18 @@ export default function HODDashboard() {
         const actualBook = bookData?.book || (bookData?._id ? bookData : null);
         setCurrentBook(actualBook);
         if (actualBook?.preContent) {
-          setPreContent((prev) => ({ ...prev, ...actualBook.preContent }));
+          setPreContent((prev) => ({
+            ...prev,
+            ...actualBook.preContent,
+            ...(actualBook.preContent.scheme2026 || prev.scheme2026
+              ? {
+                  scheme2026: {
+                    ...(prev.scheme2026 || buildDefaultPreContent2026(myDept.name)),
+                    ...(actualBook.preContent.scheme2026 || {}),
+                  },
+                }
+              : {}),
+          }));
         }
         if (Array.isArray(actualBook?.importedCommon)) {
           setSelectedCommonIds(actualBook.importedCommon.map((ic) => String(ic.submissionId)));
@@ -820,6 +838,13 @@ export default function HODDashboard() {
       (a, b) => Number(a.semester) - Number(b.semester)
     );
 
+    const effectivePreContent = isScheme2026(selectedScheme)
+      ? {
+          ...preContent,
+          scheme2026: preContent.scheme2026 || buildDefaultPreContent2026(myDept.name),
+        }
+      : preContent;
+
     const localBook = {
       ...(currentBook || {}),
       category,
@@ -829,7 +854,7 @@ export default function HODDashboard() {
       year: yrToUse,
       semester: isYearWise ? 0 : Number(semToUse),
       semesters: isYearWise ? semsForYr : [Number(semToUse)],
-      preContent,
+      preContent: effectivePreContent,
       mergedSyllabusData: immediateMergedData,
     };
 
@@ -862,7 +887,7 @@ export default function HODDashboard() {
           year: yrToUse,
           semester: isYearWise ? 'all' : Number(semToUse),
           semesters: isYearWise ? semsForYr : [Number(semToUse)],
-          preContent,
+          preContent: effectivePreContent,
           selectedCodes: codesToMerge || [],
           commonSubmissionIds: commonSubsToMerge.map((c) => c._id),
         })
@@ -1710,6 +1735,229 @@ export default function HODDashboard() {
                 />
               </div>
             </div>
+
+            {isScheme2026(selectedScheme) && (() => {
+              const s26 = preContent.scheme2026 || buildDefaultPreContent2026(myDept.name);
+              const update2026 = (patch) =>
+                setPreContent((prev) => ({
+                  ...prev,
+                  scheme2026: {
+                    ...(prev.scheme2026 || buildDefaultPreContent2026(myDept.name)),
+                    ...patch,
+                  },
+                }));
+              const semCount = SEMESTER_COUNT[category] || (category === 'pg' ? 4 : 8);
+              const poList = s26.pos?.length ? s26.pos : DEFAULT_POS_2026;
+              const wkList = s26.wks?.length ? s26.wks : DEFAULT_WKS_2026;
+              const sdgList = s26.sdgs?.length ? s26.sdgs : DEFAULT_SDGS_2026;
+
+              const updateListItem = (field, list, idx, val) => {
+                const next = [...list];
+                next[idx] = val;
+                update2026({ [field]: next });
+              };
+
+              return (
+                <div className="pt-4 border-t border-slate-200 space-y-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-slate-900">
+                        2026 Scheme Front-Matter, Cover &amp; Cycle Settings
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        Applied only when 2026 Scheme is selected. Blank cycle labels are omitted in the book heading.
+                      </p>
+                    </div>
+                    {isMyDepartment && (
+                      <button
+                        type="button"
+                        onClick={() => update2026(buildDefaultPreContent2026(myDept.name))}
+                        className="px-3 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold rounded-lg cursor-pointer"
+                      >
+                        Reset 2026 Defaults
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Cover Stream & Branch */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Cover Stream (2026)
+                      </label>
+                      <input
+                        type="text"
+                        readOnly={!isMyDepartment}
+                        value={s26.stream ?? myDept.name}
+                        onChange={(e) => update2026({ stream: e.target.value })}
+                        placeholder={myDept.name}
+                        className={`w-full p-2.5 border border-slate-200 rounded-xl text-xs ${
+                          !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        Cover Branch (2026)
+                      </label>
+                      <input
+                        type="text"
+                        readOnly={!isMyDepartment}
+                        value={s26.branch ?? myDept.name}
+                        onChange={(e) => update2026({ branch: e.target.value })}
+                        placeholder={myDept.name}
+                        className={`w-full p-2.5 border border-slate-200 rounded-xl text-xs ${
+                          !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Per-Semester Optional Cycle Labels */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Semester Cycle Labels (Optional, Free Text)
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {Array.from({ length: semCount }, (_, i) => i + 1).map((sNum) => (
+                        <div key={sNum}>
+                          <span className="block text-[10px] font-bold text-slate-500 mb-0.5">
+                            Sem {sNum} Cycle
+                          </span>
+                          <input
+                            type="text"
+                            readOnly={!isMyDepartment}
+                            value={s26.cyclesBySemester?.[sNum] || ''}
+                            onChange={(e) =>
+                              update2026({
+                                cyclesBySemester: {
+                                  ...(s26.cyclesBySemester || {}),
+                                  [sNum]: e.target.value,
+                                },
+                              })
+                            }
+                            placeholder="Optional label"
+                            className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
+                              !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                            }`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* PO1 - PO11 */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Program Outcomes (PO1–PO11)
+                    </label>
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
+                      {poList.map((item, idx) => (
+                        <input
+                          key={idx}
+                          type="text"
+                          readOnly={!isMyDepartment}
+                          value={item}
+                          onChange={(e) => updateListItem('pos', poList, idx, e.target.value)}
+                          className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
+                            !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* WK1 - WK9 */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Knowledge and Attitude Profile (WK1–WK9)
+                    </label>
+                    <div className="space-y-1.5 max-h-52 overflow-y-auto pr-1">
+                      {wkList.map((item, idx) => (
+                        <input
+                          key={idx}
+                          type="text"
+                          readOnly={!isMyDepartment}
+                          value={item}
+                          onChange={(e) => updateListItem('wks', wkList, idx, e.target.value)}
+                          className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
+                            !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* SDG1 - SDG17 */}
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                      Sustainable Development Goals (SDG1–SDG17)
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-52 overflow-y-auto pr-1">
+                      {sdgList.map((item, idx) => (
+                        <input
+                          key={idx}
+                          type="text"
+                          readOnly={!isMyDepartment}
+                          value={item}
+                          onChange={(e) => updateListItem('sdgs', sdgList, idx, e.target.value)}
+                          className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
+                            !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* AICTE Activity Points & Scheme Footnote */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        AICTE Activity Row Title
+                      </label>
+                      <input
+                        type="text"
+                        readOnly={!isMyDepartment}
+                        value={s26.aicteActivityTitle ?? ''}
+                        onChange={(e) => update2026({ aicteActivityTitle: e.target.value })}
+                        className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
+                          !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                        }`}
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">
+                        AICTE Activity Requirement
+                      </label>
+                      <input
+                        type="text"
+                        readOnly={!isMyDepartment}
+                        value={s26.aicteActivityRequirement ?? ''}
+                        onChange={(e) => update2026({ aicteActivityRequirement: e.target.value })}
+                        className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
+                          !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                        }`}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      2026 Scheme Footnote
+                    </label>
+                    <input
+                      type="text"
+                      readOnly={!isMyDepartment}
+                      value={s26.footnoteText ?? ''}
+                      onChange={(e) => update2026({ footnoteText: e.target.value })}
+                      className={`w-full p-2 border border-slate-200 rounded-lg text-xs ${
+                        !isMyDepartment ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50'
+                      }`}
+                    />
+                  </div>
+                </div>
+              );
+            })()}
 
             <div className="pt-2">
               <button

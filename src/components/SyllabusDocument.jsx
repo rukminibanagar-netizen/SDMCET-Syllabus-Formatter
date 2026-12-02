@@ -1,6 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import { calculatePoPsoAverages } from '../services/syllabusParser';
 import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
+import {
+  isScheme2026,
+  SCHEME_2026_CONFIG,
+  parseLtpsl2026,
+  calculatePoAverages2026,
+  sanitizePoInput2026,
+} from '../constants/schemeConfigs';
 
 // ---------------------------------------------------------------------------
 // Format text to HTML with markdown bolding (**word**) and automatic subtopic bolding
@@ -189,12 +196,15 @@ function Ed({ editable, value, fallback, multiline, richText, as: Tag = 'span', 
 // ---------------------------------------------------------------------------
 // Standardize Semester label (e.g. 5, "5", "Semester 5" -> "V Semester")
 // ---------------------------------------------------------------------------
-export function formatSemester(sem, course) {
+export function formatSemester(sem, course, schemeId) {
+  const is2026 = isScheme2026(schemeId || course?.schemeId || course?.scheme);
   let s = String(sem || '').trim();
   const code = course?.code || '';
-  const codeSemMatch = code.match(/22[A-Z0-9]{3,5}([1-8])\d{2}/i);
-  if (codeSemMatch && (!s || s === '1' || s === 'I Semester' || s === 'I Semester B.E.')) {
-    s = codeSemMatch[1];
+  if (!is2026) {
+    const codeSemMatch = code.match(/22[A-Z0-9]{3,5}([1-8])\d{2}/i);
+    if (codeSemMatch && (!s || s === '1' || s === 'I Semester' || s === 'I Semester B.E.')) {
+      s = codeSemMatch[1];
+    }
   }
 
   const numMatch = s.match(/\d+/);
@@ -215,20 +225,76 @@ export function formatSemester(sem, course) {
   if (romanOnlyMatch) {
     return `${romanOnlyMatch[1].toUpperCase()} Semester`;
   }
-  return s || 'V Semester';
+  return s || (is2026 ? 'I Semester' : 'V Semester');
 }
 
 // ---------------------------------------------------------------------------
 // Standardize Official BoS Footer Left: "III Year B. E. (CSE): 2026-27"
 // (Matching exact layout from user Image 1 top snippet & PDF)
 // ---------------------------------------------------------------------------
-export function formatBoSFooterLeft(footerLeft, course) {
+export function formatBoSFooterLeft(footerLeft, course, schemeId) {
   if (footerLeft && /Year.*:\s*\d{4}/i.test(footerLeft)) {
     return footerLeft;
   }
 
+  const is2026 = isScheme2026(schemeId || course?.schemeId || course?.scheme);
+  const code = String(course?.code || '');
+
+  if (is2026) {
+    let semNum = 1;
+    const rawSem = course?.semester || footerLeft || '1';
+    const numMatch = String(rawSem).match(/\d+/);
+    if (numMatch) {
+      semNum = parseInt(numMatch[0], 10);
+    } else {
+      const rm = String(rawSem).trim().toUpperCase();
+      const romanIdx = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'].indexOf(rm.split(/\s+/)[0]);
+      if (romanIdx >= 0) semNum = romanIdx + 1;
+    }
+
+    const romanYears = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
+    const yearRoman = romanYears[Math.ceil(semNum / 2)] || 'I';
+
+    const deptLabel =
+      course?.departmentCode ||
+      course?.department ||
+      course?.departmentName ||
+      '';
+    let deptCode = String(deptLabel || '').trim();
+    if (deptCode.length > 10) {
+      const upper = deptCode.toUpperCase();
+      if (upper.includes('COMPUTER SCIENCE')) deptCode = 'CSE';
+      else if (upper.includes('INFORMATION SCIENCE')) deptCode = 'ISE';
+      else if (upper.includes('ELECTRONICS') && upper.includes('COMMUNICATION')) deptCode = 'ECE';
+      else if (upper.includes('ELECTRICAL')) deptCode = 'EEE';
+      else if (upper.includes('MECHANICAL')) deptCode = 'ME';
+      else if (upper.includes('CIVIL')) deptCode = 'CV';
+      else if (upper.includes('CHEMICAL')) deptCode = 'CH';
+      else if (upper.includes('ARTIFICIAL') || upper.includes('AI')) deptCode = 'AIML';
+      else if (upper.includes('BASIC SCIENCE')) deptCode = 'BSH';
+    }
+    deptCode = deptCode || 'DEPT';
+
+    const isPg =
+      code.toUpperCase().startsWith('26P') ||
+      String(course?.category || '').toLowerCase() === 'pg' ||
+      String(footerLeft || '').toLowerCase().includes('m.tech') ||
+      String(footerLeft || '').toLowerCase().includes('pg');
+    const degree = isPg ? 'M. Tech.' : 'B. E.';
+
+    const now = new Date();
+    const curYr = now.getFullYear();
+    const startYr = now.getMonth() >= 5 ? curYr : curYr - 1;
+    let ay = `${startYr}-${String(startYr + 1).slice(2)}`;
+    if (course?.academicYear && /20\d{2}/.test(course.academicYear)) {
+      const yr = parseInt(course.academicYear.match(/20\d{2}/)[0], 10);
+      ay = `${yr}-${String(yr + 1).slice(2)}`;
+    }
+
+    return `${yearRoman} Year ${degree} (${deptCode}): ${ay}`;
+  }
+
   let semNum = 5;
-  const code = course?.code || '';
   const codeSemMatch = code.match(/22[A-Z0-9]{3,5}([1-8])\d{2}/i);
   if (codeSemMatch) {
     semNum = parseInt(codeSemMatch[1], 10);
@@ -384,6 +450,7 @@ export function formatOutcomeText(text) {
 // ---------------------------------------------------------------------------
 export default function SyllabusDocument({
   course,
+  schemeId,
   footerLeft = '',
   pageNumber,
   editable = false,
@@ -393,12 +460,23 @@ export default function SyllabusDocument({
 }) {
   if (!course) return null;
 
+  const is2026 = isScheme2026(schemeId || course.schemeId || course.scheme);
+  const ltpsl2026 = is2026 ? parseLtpsl2026(course) : null;
+
   const change = (updater) => onCourseChange && onCourseChange(updater);
   const set = (patch) => change((c) => ({ ...c, ...patch }));
   const setCo = (i, field, value) =>
     change((c) => {
-      const cos = c.cos.map((co, idx) => (idx === i ? { ...co, [field]: value } : co));
-      return { ...c, cos, poPsoMapping: calculatePoPsoAverages(cos) };
+      let nextVal = value;
+      if (is2026 && ['substantial', 'moderate', 'slight'].includes(field)) {
+        nextVal = sanitizePoInput2026(value).cleaned;
+      }
+      const cos = c.cos.map((co, idx) => (idx === i ? { ...co, [field]: nextVal } : co));
+      return {
+        ...c,
+        cos,
+        poPsoMapping: is2026 ? calculatePoAverages2026(cos) : calculatePoPsoAverages(cos),
+      };
     });
   const setUnit = (i, field, value) =>
     change((c) => ({ ...c, units: c.units.map((u, idx) => (idx === i ? { ...u, [field]: value } : u)) }));
@@ -578,7 +656,7 @@ export default function SyllabusDocument({
           fontFamily: '"Century Gothic", Arial, sans-serif',
         }}
       >
-        {formatBoSFooterLeft(footerLeft, course)}
+        {formatBoSFooterLeft(footerLeft, course, schemeId)}
       </div>
 
       {/* Right long double line segment running to the page number */}
@@ -688,7 +766,7 @@ export default function SyllabusDocument({
               <span className="font-normal italic">At the end of the course the student will be able to:</span>
             </th>
             <th colSpan="3" className="border border-black p-1 text-center w-5/12 font-bold">
-              Mapping to POs(1-12)/ PSOs (13-15)
+              {is2026 ? 'Mapping to POs(1-11)' : 'Mapping to POs(1-12)/ PSOs (13-15)'}
             </th>
           </tr>
           <tr className="bg-[#c6d9f1] text-center font-bold" style={{ fontSize: '0.88em' }}>
@@ -742,34 +820,40 @@ export default function SyllabusDocument({
   );
 
   // Render PO/PSO Mapping Table
-  const renderPoPsoTable = () => (
-    <div className="sdmcet-popso-table mb-2 overflow-x-auto">
-      <table className="w-full border-collapse border border-black text-center" style={{ fontSize: '0.88em' }}>
-        <thead>
-          <tr className="bg-[#c6d9f1] font-bold">
-            <th className="border border-black p-1">POs/ PSOs</th>
-            {[...Array(15)].map((_, i) => (
-              <th key={i + 1} className="border border-black p-1 w-6">
-                {i + 1}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td className="border border-black p-1 font-bold bg-[#c6d9f1]">
-              Mapping Level
-            </td>
-            {[...Array(15)].map((_, i) => (
-              <td key={i + 1} className="border border-black p-1 font-mono bg-white">
-                {course.poPsoMapping?.[i + 1] || '-'}
+  const renderPoPsoTable = () => {
+    const colCount = is2026 ? SCHEME_2026_CONFIG.poCount : 15;
+    const computedMap2026 = is2026 ? calculatePoAverages2026(course.cos || []) : null;
+    return (
+      <div className="sdmcet-popso-table mb-2 overflow-x-auto">
+        <table className="w-full border-collapse border border-black text-center" style={{ fontSize: '0.88em' }}>
+          <thead>
+            <tr className="bg-[#c6d9f1] font-bold">
+              <th className="border border-black p-1">{is2026 ? 'POs' : 'POs/ PSOs'}</th>
+              {[...Array(colCount)].map((_, i) => (
+                <th key={i + 1} className="border border-black p-1 w-6">
+                  {i + 1}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="border border-black p-1 font-bold bg-[#c6d9f1]">
+                Mapping Level
               </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  );
+              {[...Array(colCount)].map((_, i) => (
+                <td key={i + 1} className="border border-black p-1 font-mono bg-white">
+                  {is2026
+                    ? course.poPsoMapping?.[i + 1] ?? computedMap2026?.[i + 1] ?? '-'
+                    : course.poPsoMapping?.[i + 1] || '-'}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  };
 
   // Render Pre-requisites
   const renderPrerequisites = (extraClass = 'mb-4') => {
@@ -814,9 +898,12 @@ export default function SyllabusDocument({
   // Render Conduction of Practical Sessions (Image 2)
   const renderPracticalSessions = () => {
     if (!course.practicalList || course.practicalList.length === 0) return null;
+    const isIntegrated2026 = is2026 && hasUnits;
     return (
       <div className="mb-4" style={bodyStyle}>
-        <div className="font-bold mb-1">Conduction of Practical Sessions:</div>
+        <div className="font-bold mb-1">
+          {isIntegrated2026 ? 'List of Laboratory Experiments:' : 'Conduction of Practical Sessions:'}
+        </div>
         {course.practicalIntro && (
           <div className="mb-2 text-justify">
             <Ed
@@ -1325,7 +1412,7 @@ export default function SyllabusDocument({
           <div className="text-center font-bold mb-2" style={{ fontSize: '1em' }}>
             <Ed
               editable={editable}
-              value={formatSemester(course.semester, course)}
+              value={formatSemester(course.semester, course, schemeId)}
               placeholder="Semester"
               onCommit={(v) => set({ semester: v })}
             />
@@ -1354,29 +1441,77 @@ export default function SyllabusDocument({
                   />
                 </td>
                 <td className="p-2 border-none text-right w-[22%] font-bold">
-                  <Ed editable={editable} value={course.ltp} placeholder="(L-T-P)" onCommit={(v) => set({ ltp: v })} />{' '}
-                  <Ed
-                    editable={editable}
-                    value={course.credits}
-                    numeric
-                    placeholder="0"
-                    onCommit={(v) => set({ credits: v })}
-                  />
+                  {is2026 ? (
+                    <>
+                      <Ed
+                        editable={editable}
+                        value={ltpsl2026.parenLtpsl}
+                        placeholder="(L-T-P-SL)"
+                        onCommit={(v) => {
+                          const p = parseLtpsl2026({ ltpsl: v });
+                          set({
+                            schemeId: '2026',
+                            lectureHours: p.l,
+                            tutorialHours: p.t,
+                            practicalHours: p.p,
+                            selfLearningHours: p.sl,
+                            totalHours: p.total,
+                            ltpsl: p.ltpsl,
+                            ltp: p.parenLtpsl,
+                            contactHours: p.total,
+                          });
+                        }}
+                      />{' '}
+                      <Ed
+                        editable={editable}
+                        value={course.credits}
+                        numeric
+                        placeholder="0"
+                        onCommit={(v) => set({ credits: v })}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <Ed editable={editable} value={course.ltp} placeholder="(L-T-P)" onCommit={(v) => set({ ltp: v })} />{' '}
+                      <Ed
+                        editable={editable}
+                        value={course.credits}
+                        numeric
+                        placeholder="0"
+                        onCommit={(v) => set({ credits: v })}
+                      />
+                    </>
+                  )}
                 </td>
               </tr>
             </tbody>
           </table>
 
-          {/* Contact Hours directly underneath the banner on the right */}
+          {/* Contact / Total Hours directly underneath the banner on the right */}
           <div className="text-right font-bold mt-1 mb-2" style={{ fontSize: '1em' }}>
-            Contact Hours:{' '}
-            <Ed
-              editable={editable}
-              value={course.contactHours || 0}
-              numeric
-              placeholder="0"
-              onCommit={(v) => set({ contactHours: v })}
-            />
+            {is2026 ? (
+              <>
+                Total Hours:{' '}
+                <Ed
+                  editable={editable}
+                  value={ltpsl2026.total}
+                  numeric
+                  placeholder="0"
+                  onCommit={(v) => set({ totalHours: Number(v) || 0, contactHours: Number(v) || 0 })}
+                />
+              </>
+            ) : (
+              <>
+                Contact Hours:{' '}
+                <Ed
+                  editable={editable}
+                  value={course.contactHours || 0}
+                  numeric
+                  placeholder="0"
+                  onCommit={(v) => set({ contactHours: v })}
+                />
+              </>
+            )}
           </div>
 
           {/* Course Learning Objectives (CLOs) */}
@@ -1416,8 +1551,21 @@ export default function SyllabusDocument({
           {!prereqOnPage1 && renderPrerequisites()}
           {!prereqOnPage1 && renderPlatforms()}
 
-          {/* Practical Sessions (Image 2) */}
-          {renderPracticalSessions()}
+          {/* In 2026 integrated courses (Units + Lab experiments), Contents come before practical list */}
+          {is2026 && hasUnits && hasPractical ? (
+            <>
+              {renderContents()}
+              {renderPracticalSessions()}
+            </>
+          ) : (
+            <>
+              {/* Practical Sessions (Image 2) */}
+              {renderPracticalSessions()}
+
+              {/* Unit-wise Contents */}
+              {renderContents()}
+            </>
+          )}
 
           {/* Guidelines for Conduction (Image 3) */}
           {renderConductionGuidelines()}
@@ -1427,9 +1575,6 @@ export default function SyllabusDocument({
 
           {/* Modular / Non-Unit Contents (Image 7) */}
           {renderNonUnitContents()}
-
-          {/* Unit-wise Contents */}
-          {renderContents()}
 
           {/* If there is no separate Page 3 needed (e.g. lab module with no CTA), render them here */}
           {!hasPage3 && (

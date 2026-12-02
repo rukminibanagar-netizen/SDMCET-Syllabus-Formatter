@@ -22,6 +22,13 @@ import {
 import { API_URL } from '../api';
 import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
 import { doDepartmentsMatch } from '../utils/deptHelper';
+import {
+  isScheme2026,
+  createBlankSyllabus2026,
+  calculatePoAverages2026,
+  validateCourse2026,
+  parseLtpsl2026,
+} from '../constants/schemeConfigs';
 
 // Drafts are kept in this browser so a refresh does not lose work.
 const loadDraft = (key) => {
@@ -57,15 +64,39 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const makeBlank = () =>
-    createBlankSyllabus({
+  const is2026 = isScheme2026(scheme.id);
+
+  const makeBlank = () => {
+    const base = createBlankSyllabus({
       department: currentDept.name,
       semester: semesterLabel(sem, currentDept.degree),
       scheme: scheme.label,
     });
+    return is2026 ? createBlankSyllabus2026(base) : base;
+  };
+
+  const hydrateLoadedCourse = (raw) => {
+    if (!raw || !is2026) return raw;
+    const ltpsl = parseLtpsl2026(raw);
+    return {
+      ...raw,
+      schemeId: '2026',
+      lectureHours: ltpsl.l,
+      tutorialHours: ltpsl.t,
+      practicalHours: ltpsl.p,
+      selfLearningHours: ltpsl.sl,
+      totalHours: ltpsl.total,
+      ltpsl: ltpsl.ltpsl,
+      ltp: ltpsl.parenLtpsl,
+      contactHours: ltpsl.total,
+      poPsoMapping: calculatePoAverages2026(raw.cos || []),
+    };
+  };
 
   // Starts blank (or with the saved draft) — 100% user provided
-  const [course, setCourse] = useState(() => (courseId === 'new' ? makeBlank() : loadDraft(storageKey) || makeBlank()));
+  const [course, setCourse] = useState(() =>
+    courseId === 'new' ? makeBlank() : hydrateLoadedCourse(loadDraft(storageKey)) || makeBlank()
+  );
   const [formatting, setFormatting] = useState(BOS_DEFAULT_FORMATTING);
   const [activeTab, setActiveTab] = useState(readOnlyMode ? 'preview' : 'edit'); // 'edit', 'upload', 'preview'
   const [rawText, setRawText] = useState('');
@@ -113,7 +144,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
           .then((res) => (res.ok ? res.json() : null))
           .then((data) => {
             if (data && data.syllabusData) {
-              setCourse(data.syllabusData);
+              setCourse(hydrateLoadedCourse(data.syllabusData));
               setSubmissionStatus(data.status);
               setHodRemarks(data.hodRemarks || '');
               const facultyObjId = data.facultyId?._id || data.facultyId;
@@ -135,7 +166,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
         try {
           const local = JSON.parse(localStorage.getItem(localKey));
           if (local && local.syllabusData) {
-            setCourse(local.syllabusData);
+            setCourse(hydrateLoadedCourse(local.syllabusData));
             setSubmissionStatus(local.status || 'draft');
             setHodRemarks(local.hodRemarks || '');
           }
@@ -150,7 +181,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data && data.syllabusData) {
-            setCourse(data.syllabusData);
+            setCourse(hydrateLoadedCourse(data.syllabusData));
             setSubmissionStatus(data.status);
             setHodRemarks(data.hodRemarks || '');
           }
@@ -197,11 +228,25 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
 
         if (match) {
           setLockedAssignment(match);
+          const matchLtpsl = is2026 && match.ltp ? parseLtpsl2026({ ltp: match.ltp }) : null;
           setCourse((prev) => ({
             ...prev,
             code: match.courseCode,
             title: match.courseTitle,
             ...(match.ltp ? { ltp: match.ltp } : {}),
+            ...(matchLtpsl
+              ? {
+                  schemeId: '2026',
+                  lectureHours: matchLtpsl.l,
+                  tutorialHours: matchLtpsl.t,
+                  practicalHours: matchLtpsl.p,
+                  selfLearningHours: matchLtpsl.sl,
+                  totalHours: matchLtpsl.total,
+                  ltpsl: matchLtpsl.ltpsl,
+                  ltp: matchLtpsl.parenLtpsl,
+                  contactHours: matchLtpsl.total,
+                }
+              : {}),
             ...(match.credits !== undefined && match.credits !== null
               ? { credits: Number(match.credits) }
               : {}),
@@ -247,6 +292,13 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
     if (!course.code || !course.title) {
       alert('Please fill in Course Code and Course Title before submitting.');
       return;
+    }
+    if (is2026 && submitToHOD) {
+      const err2026 = validateCourse2026(course);
+      if (err2026) {
+        setSaveError(err2026);
+        return;
+      }
     }
     setSaveError('');
     setSaving(true);
@@ -307,7 +359,21 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
       return;
     }
     const parsed = parseRawSyllabusText(rawText, makeBlank());
-    parsed.poPsoMapping = calculatePoPsoAverages(parsed.cos);
+    parsed.poPsoMapping = is2026
+      ? calculatePoAverages2026(parsed.cos)
+      : calculatePoPsoAverages(parsed.cos);
+    if (is2026) {
+      const ltpsl = parseLtpsl2026(parsed);
+      parsed.schemeId = '2026';
+      parsed.lectureHours = ltpsl.l;
+      parsed.tutorialHours = ltpsl.t;
+      parsed.practicalHours = ltpsl.p;
+      parsed.selfLearningHours = ltpsl.sl;
+      parsed.totalHours = ltpsl.total;
+      parsed.ltpsl = ltpsl.ltpsl;
+      parsed.ltp = ltpsl.parenLtpsl;
+      parsed.contactHours = ltpsl.total;
+    }
     setCourseLocked(parsed);
     setActiveTab('edit');
     flash('Text processed and mapped into fields successfully!', 3000);
@@ -533,7 +599,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
       {/* TAB 1: DYNAMIC AUTHORING FORM */}
       {activeTab === 'edit' && (
         <div ref={editorWrapperRef}>
-          <SyllabusEditor course={course} setCourse={setCourseLocked} onPreview={() => setActiveTab('preview')} />
+          <SyllabusEditor course={course} setCourse={setCourseLocked} schemeId={scheme.id} onPreview={() => setActiveTab('preview')} />
         </div>
       )}
 
@@ -764,6 +830,7 @@ function Studio({ type, currentDept, sem, scheme, storageKey, courseId, readOnly
 
           <SyllabusDocument
             course={course}
+            schemeId={scheme.id}
             footerLeft={footerLeft}
             editable={!isReadOnly}
             onCourseChange={setCourseLocked}

@@ -29,6 +29,86 @@ function getDeptMetaById(rawDept) {
   return ALL_DEPARTMENTS.find((d) => d.id === canonical) || null;
 }
 
+function isScheme2026Id(schemeId) {
+  return String(schemeId || '').trim().toLowerCase() === '2026';
+}
+
+function normalizeSyllabus2026(rawData) {
+  if (!rawData || typeof rawData !== 'object') return rawData;
+  const hasAnyHours =
+    rawData.lectureHours !== undefined ||
+    rawData.tutorialHours !== undefined ||
+    rawData.practicalHours !== undefined ||
+    rawData.selfLearningHours !== undefined ||
+    rawData.ltpsl !== undefined;
+  let l = rawData.lectureHours;
+  let t = rawData.tutorialHours;
+  let p = rawData.practicalHours;
+  let sl = rawData.selfLearningHours;
+
+  if (
+    l === undefined &&
+    t === undefined &&
+    p === undefined &&
+    sl === undefined &&
+    typeof rawData.ltpsl === 'string'
+  ) {
+    const parts = rawData.ltpsl
+      .replace(/[()]/g, '')
+      .split(/[-–:]/)
+      .map((v) => Math.max(0, Number(v) || 0));
+    [l, t, p, sl] = [parts[0] || 0, parts[1] || 0, parts[2] || 0, parts[3] || 0];
+  }
+
+  const next = { ...rawData, schemeId: '2026' };
+  if (hasAnyHours) {
+    const lNum = Math.max(0, Number(l) || 0);
+    const tNum = Math.max(0, Number(t) || 0);
+    const pNum = Math.max(0, Number(p) || 0);
+    const slNum = Math.max(0, Number(sl) || 0);
+    const total = lNum + tNum + pNum + slNum;
+    next.lectureHours = lNum;
+    next.tutorialHours = tNum;
+    next.practicalHours = pNum;
+    next.selfLearningHours = slNum;
+    next.totalHours = total;
+    next.ltpsl = `${lNum}-${tNum}-${pNum}-${slNum}`;
+    next.ltp = `(${next.ltpsl})`;
+    next.contactHours = total;
+  }
+  return next;
+}
+
+function validateSyllabus2026Submission(syllabusData) {
+  if (!syllabusData || typeof syllabusData !== 'object') {
+    return 'Syllabus data is required.';
+  }
+  const cos = Array.isArray(syllabusData.cos) ? syllabusData.cos : [];
+  if (cos.length > 5) {
+    return `In 2026 Scheme, a course can have at most 5 Course Outcomes (found ${cos.length}).`;
+  }
+  const invalidPos = new Set();
+  for (const co of cos) {
+    if (!co || typeof co !== 'object') continue;
+    for (const field of ['substantial', 'moderate', 'slight']) {
+      const raw = String(co[field] ?? '').trim();
+      if (!raw || raw === '-' || raw.toLowerCase() === 'none') continue;
+      const tokens = raw.split(/[,;\s]+/).filter(Boolean);
+      for (const tok of tokens) {
+        const cleaned = tok.replace(/^(?:PSO|PO)/i, '');
+        const num = Number(cleaned);
+        if (!Number.isInteger(num) || num < 1 || num > 11) {
+          invalidPos.add(tok);
+        }
+      }
+    }
+  }
+  if (invalidPos.size > 0) {
+    return `In 2026 Scheme, only PO1 to PO11 are supported (invalid mapping: ${[...invalidPos].join(', ')}). PSOs (13-15) and PO12 are not allowed.`;
+  }
+  return null;
+}
+
 function buildDepartmentFilter(rawDept) {
   const input = String(rawDept || '').trim();
   if (!input) return null;
@@ -202,15 +282,27 @@ router.post('/save', requireAuth, async (req, res) => {
     );
     const deptMeta = getDeptMetaById(canonicalDept.id);
 
+    const is2026Save = isScheme2026Id(schemeId || submission?.schemeId);
+    const effectiveSyllabusData = is2026Save
+      ? normalizeSyllabus2026(syllabusData)
+      : syllabusData;
+
+    if (is2026Save && submitToHOD) {
+      const validationErr = validateSyllabus2026Submission(effectiveSyllabusData);
+      if (validationErr) {
+        return res.status(400).json({ message: validationErr });
+      }
+    }
+
     let finalCourseCode = trimmedCode;
     let finalCourseTitle = courseTitle || 'Untitled Course';
-    let finalSyllabusData = syllabusData;
+    let finalSyllabusData = effectiveSyllabusData;
 
     if (matchedAssignment) {
       finalCourseCode = matchedAssignment.courseCode;
       finalCourseTitle = matchedAssignment.courseTitle;
       finalSyllabusData = {
-        ...syllabusData,
+        ...effectiveSyllabusData,
         code: matchedAssignment.courseCode,
         title: matchedAssignment.courseTitle,
       };
@@ -249,14 +341,14 @@ router.post('/save', requireAuth, async (req, res) => {
           }
         }
         submission.syllabusData = {
-          ...syllabusData,
+          ...effectiveSyllabusData,
           code: submission.courseCode,
           title: submission.courseTitle,
         };
       } else {
         submission.courseCode = trimmedCode;
         submission.courseTitle = courseTitle || submission.courseTitle;
-        submission.syllabusData = syllabusData;
+        submission.syllabusData = effectiveSyllabusData;
         if (!submission.ownerDepartment) {
           submission.ownerDepartment = canonicalDept.id || submission.department;
         }
@@ -1408,15 +1500,28 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
       });
     }
 
+    const is2026Book = isScheme2026Id(schemeId);
     const ownCourseIds = approvedCourses.map((c) => c._id);
-    const ownMerged = approvedCourses.map((c) => ({
-      ...c.syllabusData,
-      semester: c.semester,
-      courseCode: c.courseCode,
-      code: c.courseCode,
-      courseTitle: c.courseTitle,
-      title: c.courseTitle,
-    }));
+    const ownMerged = approvedCourses.map((c) => {
+      const base = {
+        ...c.syllabusData,
+        semester: c.semester,
+        courseCode: c.courseCode,
+        code: c.courseCode,
+        courseTitle: c.courseTitle,
+        title: c.courseTitle,
+      };
+      if (!is2026Book) return base;
+      const ownerId = c.ownerDepartment || c.department;
+      const ownerMeta = getDeptMetaById(ownerId);
+      return {
+        ...base,
+        schemeId: c.schemeId || schemeId,
+        ownerDepartment: ownerId,
+        teachingDeptName:
+          ownerMeta?.name || c.departmentName || departmentName || '',
+      };
+    });
 
     const importedCommon = [];
     const commonMerged = commonDocs.map((c) => {
@@ -1426,6 +1531,7 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
       const resolvedCode = (variant && variant.courseCode) || c.courseCode;
       const resolvedTitle = (variant && variant.courseTitle) || c.courseTitle;
       const resolvedTeachingDept = c.teachingDeptCode || BSH_CODE;
+      const ownerMeta = getDeptMetaById(c.ownerDepartment || BSH_ID);
 
       importedCommon.push({
         submissionId: c._id,
@@ -1433,7 +1539,7 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
         ownerDepartment: c.ownerDepartment || BSH_ID,
       });
 
-      return {
+      const baseCommon = {
         ...c.syllabusData,
         semester: c.semester,
         courseCode: resolvedCode,
@@ -1443,6 +1549,12 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
         teachingDept: resolvedTeachingDept,
         isCommon: true,
         ownerDepartment: c.ownerDepartment || BSH_ID,
+      };
+      if (!is2026Book) return baseCommon;
+      return {
+        ...baseCommon,
+        schemeId: c.schemeId || schemeId,
+        teachingDeptName: ownerMeta?.name || c.departmentName || BSH_NAME,
       };
     });
 
@@ -1476,7 +1588,27 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
       book.isYearWise = isYearWise;
       book.hodId = req.user._id;
       book.hodName = req.user.name;
-      book.preContent = { ...book.preContent, ...preContent };
+      if (is2026Book) {
+        const existingPre = book.preContent?.toObject
+          ? book.preContent.toObject()
+          : book.preContent || {};
+        const incomingPre = preContent || {};
+        book.preContent = {
+          ...existingPre,
+          ...incomingPre,
+          ...(existingPre.scheme2026 || incomingPre.scheme2026
+            ? {
+                scheme2026: {
+                  ...(existingPre.scheme2026 || {}),
+                  ...(incomingPre.scheme2026 || {}),
+                },
+              }
+            : {}),
+        };
+        book.markModified('preContent');
+      } else {
+        book.preContent = { ...book.preContent, ...preContent };
+      }
       book.courseSubmissions = courseIds;
       book.importedCommon = importedCommon;
       book.mergedSyllabusData = mergedData;
