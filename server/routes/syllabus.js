@@ -634,6 +634,87 @@ router.get('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
   }
 });
 
+function validateAndNormalizeBranchVariants(rawApplies, rawVariants, validTargetIds, courseCode) {
+  if (!Array.isArray(rawApplies) || rawApplies.length === 0) {
+    return {
+      error: `Common subject ${courseCode} requires at least one target branch in appliesTo.`,
+    };
+  }
+
+  const normalizedAppliesTo = [];
+  const seenTargets = new Set();
+  for (const rawTarget of rawApplies) {
+    const canonTarget = getCanonicalDeptId(rawTarget);
+    if (!canonTarget || !validTargetIds.includes(canonTarget)) {
+      return {
+        error: `Invalid target branch departmentId "${rawTarget}" for common subject ${courseCode}.`,
+      };
+    }
+    if (!seenTargets.has(canonTarget)) {
+      seenTargets.add(canonTarget);
+      normalizedAppliesTo.push(canonTarget);
+    }
+  }
+
+  if (!Array.isArray(rawVariants)) {
+    return {
+      error: `Common subject ${courseCode} requires branchVariants for every applicable branch.`,
+    };
+  }
+
+  const variantsByDept = new Map();
+  const seenVariantCodes = new Set();
+  for (const v of rawVariants) {
+    const vDept = getCanonicalDeptId(v?.departmentId);
+    if (!vDept || !validTargetIds.includes(vDept)) {
+      return {
+        error: `Invalid departmentId "${v?.departmentId || ''}" in branchVariants for ${courseCode}.`,
+      };
+    }
+    if (!seenTargets.has(vDept)) {
+      return {
+        error: `branchVariants contains "${vDept}" which is not in appliesTo for ${courseCode}.`,
+      };
+    }
+    if (variantsByDept.has(vDept)) {
+      return {
+        error: `Duplicate branchVariants entry for "${vDept}" in ${courseCode}.`,
+      };
+    }
+    const vCode = String(v?.courseCode || '').trim().toUpperCase();
+    const vTitle = String(v?.courseTitle || '').trim();
+    if (!vCode || !vTitle) {
+      return {
+        error: `branchVariants for "${vDept}" must include non-empty courseCode and courseTitle.`,
+      };
+    }
+    if (seenVariantCodes.has(vCode)) {
+      return {
+        error: `Duplicate variant course code "${vCode}" within assignment ${courseCode}.`,
+      };
+    }
+    seenVariantCodes.add(vCode);
+    variantsByDept.set(vDept, {
+      departmentId: vDept,
+      courseCode: vCode,
+      courseTitle: vTitle,
+    });
+  }
+
+  for (const targetId of normalizedAppliesTo) {
+    if (!variantsByDept.has(targetId)) {
+      return {
+        error: `Missing branchVariants entry for target branch "${targetId}" in ${courseCode}.`,
+      };
+    }
+  }
+
+  return {
+    appliesTo: normalizedAppliesTo,
+    branchVariants: normalizedAppliesTo.map((targetId) => variantsByDept.get(targetId)),
+  };
+}
+
 // POST /api/syllabus/hod/assignments - Assign one or more subjects to one approved faculty
 router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
   try {
@@ -745,81 +826,17 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
       if (isCommonDept) {
         const rawApplies = row?.appliesTo ?? topAppliesTo;
         const rawVariants = row?.branchVariants ?? topBranchVariants;
-
-        if (!Array.isArray(rawApplies) || rawApplies.length === 0) {
-          return res.status(400).json({
-            message: `Common subject ${courseCode} requires at least one target branch in appliesTo.`,
-          });
+        const validated = validateAndNormalizeBranchVariants(
+          rawApplies,
+          rawVariants,
+          validTargetIds,
+          courseCode
+        );
+        if (validated.error) {
+          return res.status(400).json({ message: validated.error });
         }
-
-        const seenTargets = new Set();
-        for (const rawTarget of rawApplies) {
-          const canonTarget = getCanonicalDeptId(rawTarget);
-          if (!canonTarget || !validTargetIds.includes(canonTarget)) {
-            return res.status(400).json({
-              message: `Invalid target branch departmentId "${rawTarget}" for common subject ${courseCode}.`,
-            });
-          }
-          if (!seenTargets.has(canonTarget)) {
-            seenTargets.add(canonTarget);
-            normalizedAppliesTo.push(canonTarget);
-          }
-        }
-
-        if (!Array.isArray(rawVariants)) {
-          return res.status(400).json({
-            message: `Common subject ${courseCode} requires branchVariants for every applicable branch.`,
-          });
-        }
-
-        const variantsByDept = new Map();
-        const seenVariantCodes = new Set();
-        for (const v of rawVariants) {
-          const vDept = getCanonicalDeptId(v?.departmentId);
-          if (!vDept || !validTargetIds.includes(vDept)) {
-            return res.status(400).json({
-              message: `Invalid departmentId "${v?.departmentId || ''}" in branchVariants for ${courseCode}.`,
-            });
-          }
-          if (!seenTargets.has(vDept)) {
-            return res.status(400).json({
-              message: `branchVariants contains "${vDept}" which is not in appliesTo for ${courseCode}.`,
-            });
-          }
-          if (variantsByDept.has(vDept)) {
-            return res.status(400).json({
-              message: `Duplicate branchVariants entry for "${vDept}" in ${courseCode}.`,
-            });
-          }
-          const vCode = String(v?.courseCode || '').trim().toUpperCase();
-          const vTitle = String(v?.courseTitle || '').trim();
-          if (!vCode || !vTitle) {
-            return res.status(400).json({
-              message: `branchVariants for "${vDept}" must include non-empty courseCode and courseTitle.`,
-            });
-          }
-          if (seenVariantCodes.has(vCode)) {
-            return res.status(400).json({
-              message: `Duplicate variant course code "${vCode}" within assignment ${courseCode}.`,
-            });
-          }
-          seenVariantCodes.add(vCode);
-          variantsByDept.set(vDept, {
-            departmentId: vDept,
-            courseCode: vCode,
-            courseTitle: vTitle,
-          });
-        }
-
-        for (const targetId of normalizedAppliesTo) {
-          if (!variantsByDept.has(targetId)) {
-            return res.status(400).json({
-              message: `Missing branchVariants entry for target branch "${targetId}" in ${courseCode}.`,
-            });
-          }
-        }
-
-        normalizedBranchVariants = normalizedAppliesTo.map((targetId) => variantsByDept.get(targetId));
+        normalizedAppliesTo = validated.appliesTo;
+        normalizedBranchVariants = validated.branchVariants;
       }
 
       const rawCredits = row?.credits;
@@ -1024,6 +1041,80 @@ router.patch('/hod/assignments/:id/reassign', requireAuth, requireHOD, async (re
   } catch (err) {
     console.error('Error reassigning assignment:', err);
     res.status(500).json({ message: err.message || 'Error reassigning subject.' });
+  }
+});
+
+// PATCH /api/syllabus/hod/assignments/:id/variants - Update branch variants for a common subject
+router.patch('/hod/assignments/:id/variants', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { appliesTo, branchVariants } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid assignment ID.' });
+    }
+
+    const assignment = await CourseAssignment.findById(id);
+    if (!assignment) {
+      return res.status(404).json({ message: 'Assignment not found.' });
+    }
+
+    if (!assignment.isCommon && !isTeachingDepartment(assignment.ownerDepartment || assignment.department)) {
+      return res.status(400).json({ message: 'Branch variants are only applicable to common subjects.' });
+    }
+
+    const isAuthorized =
+      req.user.role === 'admin' ||
+      doDepartmentsMatch(req.user.department, assignment.department) ||
+      doDepartmentsMatch(req.user.department, assignment.departmentName);
+    if (!isAuthorized) {
+      return res.status(403).json({
+        message: `Permission denied: As HOD of ${req.user.department}, you can only edit assignments in your own department.`,
+      });
+    }
+
+    const validTargetIds =
+      assignment.category === 'pg'
+        ? ALL_DEPARTMENTS.filter((d) => d.id.startsWith('pg-')).map((d) => d.id)
+        : UG_BRANCH_IDS;
+
+    const validated = validateAndNormalizeBranchVariants(
+      appliesTo,
+      branchVariants,
+      validTargetIds,
+      assignment.courseCode
+    );
+    if (validated.error) {
+      return res.status(400).json({ message: validated.error });
+    }
+
+    assignment.appliesTo = validated.appliesTo;
+    assignment.branchVariants = validated.branchVariants;
+    await assignment.save();
+
+    const candidateSubs = await SyllabusSubmission.find({
+      facultyId: assignment.facultyId,
+      semester: assignment.semester,
+    });
+    const submission = findMatchingSubmissionForAssignment(assignment, candidateSubs);
+    if (submission) {
+      submission.appliesTo = validated.appliesTo;
+      submission.branchVariants = validated.branchVariants;
+      await submission.save();
+    }
+
+    res.json({
+      success: true,
+      assignment: {
+        ...assignment.toObject(),
+        status: submission ? submission.status : 'not_started',
+        submissionId: submission ? submission._id : null,
+      },
+      message: `Branch codes and titles updated for ${assignment.courseCode}.`,
+    });
+  } catch (err) {
+    console.error('Error updating common branch variants:', err);
+    res.status(500).json({ message: err.message || 'Error updating branch variants.' });
   }
 });
 

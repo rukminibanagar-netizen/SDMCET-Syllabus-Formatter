@@ -77,7 +77,17 @@ const resolvePatternVariant = (row, branch) => {
 
   let autoCode = '';
   if (codePattern) {
-    autoCode = codePattern.replace(DEPT_PLACEHOLDER_REGEX, twoLetter);
+    if (DEPT_PLACEHOLDER_REGEX.test(codePattern)) {
+      DEPT_PLACEHOLDER_REGEX.lastIndex = 0;
+      autoCode = codePattern.replace(DEPT_PLACEHOLDER_REGEX, twoLetter);
+    } else if ((row.appliesTo || []).length === 1) {
+      autoCode = codePattern;
+    } else {
+      const trailingDigitsMatch = codePattern.match(/^([A-Z0-9]*[A-Z])(\d+)$/i);
+      autoCode = trailingDigitsMatch
+        ? `${trailingDigitsMatch[1]}${twoLetter}${trailingDigitsMatch[2]}`
+        : `${codePattern}${twoLetter}`;
+    }
   } else if (baseCode) {
     if (DEPT_PLACEHOLDER_REGEX.test(baseCode)) {
       DEPT_PLACEHOLDER_REGEX.lastIndex = 0;
@@ -270,6 +280,13 @@ export default function HODDashboard() {
   const [allApprovedLoading, setAllApprovedLoading] = useState(false);
   const [outgoingAssignments, setOutgoingAssignments] = useState([]);
   const [reassignIncludeOtherDept, setReassignIncludeOtherDept] = useState(false);
+  const [variantsModalAssignment, setVariantsModalAssignment] = useState(null);
+  const [variantsAppliesTo, setVariantsAppliesTo] = useState([]);
+  const [variantsCodePattern, setVariantsCodePattern] = useState('');
+  const [variantsTitlePattern, setVariantsTitlePattern] = useState('');
+  const [variantsByDeptEdit, setVariantsByDeptEdit] = useState({});
+  const [variantsSubmitting, setVariantsSubmitting] = useState(false);
+  const [variantsError, setVariantsError] = useState('');
 
   // Generate Year-Wise PDF for ANY department: prepares Tab 3 with full year curriculum
   const handleYearPdfAction = async (e, yr) => {
@@ -698,6 +715,114 @@ export default function HODDashboard() {
     setReassignFacultyId('');
     setReassignError('');
     setReassignIncludeOtherDept(Boolean(assignment.isCrossDepartment));
+  };
+
+  const openVariantsModal = (assignment) => {
+    const targetIds =
+      Array.isArray(assignment.appliesTo) && assignment.appliesTo.length > 0
+        ? [...assignment.appliesTo]
+        : UG_DEPARTMENTS.map((d) => d.id);
+    const byDept = {};
+    (assignment.branchVariants || []).forEach((v) => {
+      const key = String(v.departmentId || '').toLowerCase();
+      if (key) {
+        byDept[key] = { courseCode: v.courseCode || '', courseTitle: v.courseTitle || '' };
+      }
+    });
+    UG_DEPARTMENTS.forEach((b) => {
+      if (!byDept[b.id]) {
+        byDept[b.id] = resolvePatternVariant(
+          { courseCode: assignment.courseCode, courseTitle: assignment.courseTitle, appliesTo: targetIds },
+          b
+        );
+      }
+    });
+    setVariantsModalAssignment(assignment);
+    setVariantsAppliesTo(targetIds);
+    setVariantsCodePattern(assignment.courseCode || '');
+    setVariantsTitlePattern('');
+    setVariantsByDeptEdit(byDept);
+    setVariantsError('');
+  };
+
+  const applyPatternsToVariantsModal = () => {
+    if (!variantsModalAssignment) return;
+    setVariantsByDeptEdit((prev) => {
+      const next = { ...prev };
+      UG_DEPARTMENTS.forEach((b) => {
+        if (!variantsAppliesTo.includes(b.id)) return;
+        const resolved = resolvePatternVariant(
+          {
+            courseCode: variantsModalAssignment.courseCode,
+            courseTitle: variantsModalAssignment.courseTitle,
+            codePattern: variantsCodePattern,
+            titlePattern: variantsTitlePattern,
+            appliesTo: variantsAppliesTo,
+          },
+          b
+        );
+        next[b.id] = {
+          courseCode: resolved.courseCode || prev[b.id]?.courseCode || '',
+          courseTitle: resolved.courseTitle || prev[b.id]?.courseTitle || '',
+        };
+      });
+      return next;
+    });
+  };
+
+  const handleSaveVariants = async () => {
+    if (!variantsModalAssignment) return;
+    setVariantsError('');
+    if (variantsAppliesTo.length === 0) {
+      setVariantsError('Please select at least one target branch.');
+      return;
+    }
+
+    const payloadVariants = [];
+    const seenCodes = new Set();
+    for (const deptId of variantsAppliesTo) {
+      const branch = UG_DEPARTMENTS.find((d) => d.id === deptId);
+      const entry = variantsByDeptEdit[deptId] || {};
+      const vCode = String(entry.courseCode || '').trim().toUpperCase();
+      const vTitle = String(entry.courseTitle || '').trim();
+      if (!vCode || !vTitle) {
+        setVariantsError(`Please fill both Code and Title for ${branch?.code || deptId.toUpperCase()}.`);
+        return;
+      }
+      if (seenCodes.has(vCode)) {
+        setVariantsError(`Duplicate course code "${vCode}". Each branch needs a unique variant code.`);
+        return;
+      }
+      seenCodes.add(vCode);
+      payloadVariants.push({ departmentId: deptId, courseCode: vCode, courseTitle: vTitle });
+    }
+
+    setVariantsSubmitting(true);
+    try {
+      const res = await fetch(
+        `${API_URL}/syllabus/hod/assignments/${variantsModalAssignment._id}/variants`,
+        {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            appliesTo: variantsAppliesTo,
+            branchVariants: payloadVariants,
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to update branch variants.');
+      setVariantsModalAssignment(null);
+      setMessage(data.message || 'Branch variants updated.');
+      await loadAssignments();
+    } catch (err) {
+      setVariantsError(err.message);
+    } finally {
+      setVariantsSubmitting(false);
+    }
   };
 
   const handleConfirmReassign = async () => {
@@ -2759,6 +2884,16 @@ export default function HODDashboard() {
                                   <td className="px-4 py-3 text-slate-600">{a.scheme || a.schemeId}</td>
                                   <td className="px-4 py-3">{statusBadge(a.status)}</td>
                                   <td className="px-5 py-3 text-right space-x-2">
+                                    {a.isCommon && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openVariantsModal(a)}
+                                        title="Edit branch-wise Course Codes and Course Titles"
+                                        className="px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-bold transition-colors cursor-pointer"
+                                      >
+                                        Edit Variants
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => openReassignModal(a)}
@@ -2847,6 +2982,169 @@ export default function HODDashboard() {
           </div>
         );
       })()}
+
+      {/* EDIT BRANCH VARIANTS MODAL (Common Subjects) */}
+      {variantsModalAssignment && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm overflow-y-auto">
+          <div className="bg-white rounded-3xl border border-slate-200 max-w-3xl w-full shadow-2xl overflow-hidden my-8">
+            <div className="p-4 sm:p-5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+              <div>
+                <span className="font-mono text-xs font-bold text-orange-600">
+                  {variantsModalAssignment.courseCode}
+                </span>
+                <h3 className="text-base font-extrabold text-slate-900">
+                  Edit Branch Codes &amp; Titles
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => !variantsSubmitting && setVariantsModalAssignment(null)}
+                className="p-2 text-slate-400 hover:text-slate-600 rounded-xl cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs max-h-[75vh] overflow-y-auto">
+              {variantsError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{variantsError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Target Branches</label>
+                <div className="flex flex-wrap gap-2">
+                  {UG_DEPARTMENTS.map((b) => {
+                    const checked = variantsAppliesTo.includes(b.id);
+                    return (
+                      <label
+                        key={b.id}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold cursor-pointer ${
+                          checked
+                            ? 'bg-orange-50 border-orange-300 text-orange-800'
+                            : 'bg-white border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => {
+                            setVariantsAppliesTo((prev) =>
+                              prev.includes(b.id)
+                                ? prev.filter((id) => id !== b.id)
+                                : [...prev, b.id]
+                            );
+                          }}
+                          className="rounded text-orange-600 focus:ring-orange-500"
+                        />
+                        <span>{b.code}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end bg-slate-50 p-3 rounded-2xl border border-slate-200">
+                <div className="sm:col-span-4">
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    Code Pattern (uses {'{CS}'})
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 26UMAT{CS}11"
+                    value={variantsCodePattern}
+                    onChange={(e) => setVariantsCodePattern(e.target.value)}
+                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-mono"
+                  />
+                </div>
+                <div className="sm:col-span-5">
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                    Title Pattern (uses {'{CS}'})
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Mathematics -I for {CS} stream"
+                    value={variantsTitlePattern}
+                    onChange={(e) => setVariantsTitlePattern(e.target.value)}
+                    className="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs"
+                  />
+                </div>
+                <div className="sm:col-span-3">
+                  <button
+                    type="button"
+                    onClick={applyPatternsToVariantsModal}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Apply Pattern
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 divide-y divide-slate-100">
+                {UG_DEPARTMENTS.filter((b) => variantsAppliesTo.includes(b.id)).map((branch) => {
+                  const v = variantsByDeptEdit[branch.id] || { courseCode: '', courseTitle: '' };
+                  return (
+                    <div key={branch.id} className="grid grid-cols-1 sm:grid-cols-12 gap-2 p-2.5 items-center">
+                      <div className="sm:col-span-4 text-[11px] font-bold text-slate-700">
+                        {branch.code} — {branch.name}
+                      </div>
+                      <div className="sm:col-span-3">
+                        <input
+                          type="text"
+                          value={v.courseCode}
+                          placeholder={`${branch.code} Code *`}
+                          onChange={(e) =>
+                            setVariantsByDeptEdit((prev) => ({
+                              ...prev,
+                              [branch.id]: { ...prev[branch.id], courseCode: e.target.value.toUpperCase() },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-mono font-bold"
+                        />
+                      </div>
+                      <div className="sm:col-span-5">
+                        <input
+                          type="text"
+                          value={v.courseTitle}
+                          placeholder={`${branch.code} Title *`}
+                          onChange={(e) =>
+                            setVariantsByDeptEdit((prev) => ({
+                              ...prev,
+                              [branch.id]: { ...prev[branch.id], courseTitle: e.target.value },
+                            }))
+                          }
+                          className="w-full px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="p-4 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setVariantsModalAssignment(null)}
+                disabled={variantsSubmitting}
+                className="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveVariants}
+                disabled={variantsSubmitting}
+                className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold shadow cursor-pointer disabled:opacity-50"
+              >
+                {variantsSubmitting ? 'Saving...' : 'Save Changes'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* REASSIGN SUBJECT MODAL */}
       {reassignModalAssignment && (
