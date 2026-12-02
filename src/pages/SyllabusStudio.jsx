@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { UG_DEPARTMENTS, PG_DEPARTMENTS, getAnyDepartmentById } from '../data/departments';
+import { UG_DEPARTMENTS, PG_DEPARTMENTS, getAnyDepartmentById, isTeachingDepartment } from '../data/departments';
 import { SCHEMES, SEMESTER_COUNT } from '../data/schemes';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -76,6 +76,14 @@ function Studio({
   const navigate = useNavigate();
 
   const is2026 = isScheme2026(scheme.id);
+  const effectiveBranchId =
+    branchParam ||
+    (readOnlyMode &&
+    user?.role === 'hod' &&
+    user?.department &&
+    !isTeachingDepartment(user.department)
+      ? user.department
+      : '');
 
   const makeBlank = () => {
     const base = createBlankSyllabus({
@@ -148,7 +156,7 @@ function Studio({
     if (courseId && courseId !== 'new' && courseId !== 'default') {
       const endpoint = courseId.startsWith('draft-')
         ? null
-        : `${API_URL}/syllabus/submission/${courseId}${branchParam ? `?branch=${encodeURIComponent(branchParam)}` : ''}`;
+        : `${API_URL}/syllabus/submission/${courseId}${effectiveBranchId ? `?branch=${encodeURIComponent(effectiveBranchId)}` : ''}`;
 
       if (endpoint && token) {
         fetch(endpoint, { headers: { Authorization: `Bearer ${token}` } })
@@ -156,9 +164,23 @@ function Studio({
           .then((data) => {
             if (data && data.syllabusData) {
               let loaded = hydrateLoadedCourse(data.syllabusData);
-              if (readOnlyMode && (branchParam || assignedCodeParam || previewTitleParam)) {
-                const resolvedCode = data.courseCode || assignedCodeParam || loaded.code;
-                const resolvedTitle = data.courseTitle || previewTitleParam || loaded.title;
+              if (readOnlyMode && (effectiveBranchId || assignedCodeParam || previewTitleParam)) {
+                const variant =
+                  effectiveBranchId && Array.isArray(data.branchVariants)
+                    ? data.branchVariants.find((v) =>
+                        doDepartmentsMatch(v.departmentId, effectiveBranchId)
+                      )
+                    : null;
+                const resolvedCode =
+                  (variant && variant.courseCode) ||
+                  assignedCodeParam ||
+                  data.courseCode ||
+                  loaded.code;
+                const resolvedTitle =
+                  (variant && variant.courseTitle) ||
+                  previewTitleParam ||
+                  data.courseTitle ||
+                  loaded.title;
                 loaded = { ...loaded, code: resolvedCode, title: resolvedTitle };
               }
               setCourse(loaded);
@@ -205,7 +227,7 @@ function Studio({
         })
         .catch(() => {});
     }
-  }, [type, currentDept.id, sem, scheme.id, courseId, readOnlyMode, user]);
+  }, [type, currentDept.id, sem, scheme.id, courseId, readOnlyMode, user, effectiveBranchId, assignedCodeParam, previewTitleParam]);
 
   const flash = (msg, ms = 3500) => {
     setFeedback(msg);
@@ -367,7 +389,11 @@ function Studio({
     }
   };
 
-  const footerDept = (branchParam && getAnyDepartmentById(branchParam)) || currentDept;
+  const footerDept =
+    (effectiveBranchId &&
+      (UG_DEPARTMENTS.find((d) => doDepartmentsMatch(d.id, effectiveBranchId)) ||
+        getAnyDepartmentById(effectiveBranchId))) ||
+    currentDept;
   const footerLeft = `${yearLabel({ category: type, sem, dept: footerDept })}: 2026-27`;
 
   // Ingestion from pasted text

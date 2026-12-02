@@ -441,7 +441,14 @@ router.get('/submission/:id', requireAuth, async (req, res) => {
       .populate('facultyId', 'name email department');
     if (!submission) return res.status(404).json({ message: 'Course submission not found.' });
 
-    const branchId = req.query.branch ? getCanonicalDeptId(req.query.branch) : '';
+    const fallbackHodBranch =
+      !req.query.branch &&
+      req.user?.role === 'hod' &&
+      req.user?.department &&
+      !isTeachingDepartment(req.user.department)
+        ? req.user.department
+        : '';
+    const branchId = getCanonicalDeptId(req.query.branch || fallbackHodBranch);
     if (branchId && submission.isCommon && Array.isArray(submission.branchVariants)) {
       const variant = submission.branchVariants.find(
         (v) => getCanonicalDeptId(v.departmentId) === branchId
