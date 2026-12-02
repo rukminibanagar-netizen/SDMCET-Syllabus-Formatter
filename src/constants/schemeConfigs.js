@@ -319,3 +319,262 @@ export function buildDefaultPreContent2026(deptName = '') {
     footnoteText: SCHEME_2026_CONFIG.footnoteText,
   };
 }
+
+const KNOWN_CATEGORY_CODES = [
+  'ASC (IC)',
+  'PLC (IC)',
+  'ESC-I',
+  'ESC-II',
+  'HSMC',
+  'PCCL',
+  'PROJ',
+  'HSMS',
+  'ASC',
+  'ESC',
+  'ETC',
+  'AEC',
+  'PCC',
+  'PEC',
+  'OEC',
+  'UHV',
+  'PLC',
+  'MC',
+].sort((a, b) => b.length - a.length);
+
+function normalizeCategoryToken(rawValue) {
+  const raw = String(rawValue || '').trim();
+  if (!raw) return '';
+  const upper = raw.toUpperCase();
+  for (const key of KNOWN_CATEGORY_CODES) {
+    if (upper === key || upper.startsWith(key)) return key;
+    const escaped = key.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+    if (new RegExp(`(^|[^A-Z0-9])${escaped}([^A-Z0-9]|$)`, 'i').test(upper)) {
+      return key;
+    }
+  }
+  return '';
+}
+
+export function applyAssignmentPrescriptions(courseObj, assignment, is2026) {
+  if (!courseObj || !assignment) return courseObj;
+  const next = {
+    ...courseObj,
+    code: assignment.courseCode || courseObj.code,
+    title: assignment.courseTitle || courseObj.title,
+  };
+
+  if (assignment.ltp) {
+    if (is2026) {
+      const parsedLtp = parseLtpsl2026({ ltp: assignment.ltp });
+      next.schemeId = '2026';
+      next.lectureHours = parsedLtp.l;
+      next.tutorialHours = parsedLtp.t;
+      next.practicalHours = parsedLtp.p;
+      next.selfLearningHours = parsedLtp.sl;
+      next.totalHours = parsedLtp.total;
+      next.ltpsl = parsedLtp.ltpsl;
+      next.ltp = parsedLtp.parenLtpsl;
+      next.contactHours = parsedLtp.total;
+    } else {
+      const rawLtp = String(assignment.ltp).trim();
+      next.ltp = rawLtp.startsWith('(') ? rawLtp : `(${rawLtp})`;
+    }
+  }
+
+  if (assignment.credits !== undefined && assignment.credits !== null && assignment.credits !== '') {
+    next.credits = Number(assignment.credits);
+  }
+
+  if (assignment.courseCategory) {
+    next.category = assignment.courseCategory;
+    next.categoryName =
+      COURSE_CATEGORY_MAP_2026[assignment.courseCategory] ||
+      assignment.categoryName ||
+      next.categoryName;
+  }
+
+  return next;
+}
+
+export function normalizeImportTextForParser(rawText) {
+  return String(rawText || '').replace(
+    /(^|\n)([ \t]*)Module(?=\s*[-–:]?\s*(?:[IVX]+|\d+)\b)/gi,
+    '$1$2Unit'
+  );
+}
+
+export function detectImportedSchemeValues(rawText) {
+  const text = String(rawText || '');
+  const detected = {
+    ltpsl: '',
+    ltp: '',
+    credits: undefined,
+    totalHours: undefined,
+    category: '',
+  };
+  if (!text.trim()) return detected;
+
+  const ltpslParenMatch = text.match(
+    /\(\s*(\d+)\s*[-:]\s*(\d+)\s*[-:]\s*(\d+)\s*[-:]\s*(\d+)\s*\)(?:[ \t]*(\d+)\b)?/
+  );
+  const ltpslLabeledMatch = text.match(
+    /(?:L\s*[-:]\s*T\s*[-:]\s*P\s*[-:]\s*SL|LTPSL)\s*[:=-]\s*\(?(\d+)\s*[-:]\s*(\d+)\s*[-:]\s*(\d+)\s*[-:]\s*(\d+)\)?(?:[ \t]+(\d+)\b)?/i
+  );
+  const m4 = ltpslParenMatch || ltpslLabeledMatch;
+  if (m4) {
+    const l = parseInt(m4[1], 10) || 0;
+    const t = parseInt(m4[2], 10) || 0;
+    const p = parseInt(m4[3], 10) || 0;
+    const sl = parseInt(m4[4], 10) || 0;
+    detected.ltpsl = `${l}-${t}-${p}-${sl}`;
+    detected.totalFromLtpsl = l + t + p + sl;
+    if (m4[5] !== undefined) detected.credits = parseInt(m4[5], 10);
+  } else {
+    const ltpParenMatch = text.match(
+      /\(\s*(\d+)\s*[-:]\s*(\d+)\s*[-:]\s*(\d+)\s*\)(?:[ \t]*(\d+)\b)?/
+    );
+    const ltpLabeledMatch = text.match(
+      /(?:L\s*[-:]\s*T\s*[-:]\s*P|LTP)\s*[:=-]\s*\(?(\d+)\s*[-:]\s*(\d+)\s*[-:]\s*(\d+)\)?(?:[ \t]+(\d+)\b)?/i
+    );
+    const m3 = ltpParenMatch || ltpLabeledMatch;
+    if (m3) {
+      const l = parseInt(m3[1], 10) || 0;
+      const t = parseInt(m3[2], 10) || 0;
+      const p = parseInt(m3[3], 10) || 0;
+      detected.ltp = `(${l}-${t}-${p})`;
+      if (m3[4] !== undefined) detected.credits = parseInt(m3[4], 10);
+    }
+  }
+
+  const creditsLineMatch = text.match(/(?:Course\s+Credits?|Credits?)\s*[:=-]\s*(\d+)/i);
+  if (creditsLineMatch) {
+    detected.credits = parseInt(creditsLineMatch[1], 10);
+  }
+
+  const totalHoursMatch = text.match(
+    /(?:Total\s+Hours(?:\s*\([^)]*\))?|Contact\s+Hours)\s*[:=-]\s*(\d+)/i
+  );
+  if (totalHoursMatch) {
+    detected.totalHours = parseInt(totalHoursMatch[1], 10);
+  }
+
+  const catMatch = text.match(/(?:Course\s+Category|Category)\s*[:=-]\s*([^\n\r]+)/i);
+  if (catMatch) {
+    detected.category = normalizeCategoryToken(catMatch[1]);
+  }
+
+  return detected;
+}
+
+export function mergeImportedSyllabusContent({
+  currentCourse,
+  parsedCourse,
+  rawText,
+  is2026,
+  lockedAssignment,
+}) {
+  const shouldPreserveScheme = Boolean(is2026 || lockedAssignment);
+  if (!shouldPreserveScheme) {
+    return { course: parsedCourse, schemeValuesDiffer: false };
+  }
+
+  const curr = currentCourse || {};
+  let merged = {
+    ...parsedCourse,
+    schemeId: curr.schemeId || parsedCourse.schemeId,
+    scheme: curr.scheme || parsedCourse.scheme,
+    department: curr.department || parsedCourse.department,
+    semester: curr.semester || parsedCourse.semester,
+    code: lockedAssignment?.courseCode || (curr.code ? curr.code : parsedCourse.code),
+    title: lockedAssignment?.courseTitle || (curr.title ? curr.title : parsedCourse.title),
+    category: curr.category || parsedCourse.category,
+    categoryName: curr.categoryName || parsedCourse.categoryName,
+    prereqPlacement: curr.prereqPlacement || parsedCourse.prereqPlacement,
+    cieMarks:
+      curr.cieMarks !== undefined && curr.cieMarks !== null && curr.cieMarks !== ''
+        ? curr.cieMarks
+        : parsedCourse.cieMarks,
+    seeMarks:
+      curr.seeMarks !== undefined && curr.seeMarks !== null && curr.seeMarks !== ''
+        ? curr.seeMarks
+        : parsedCourse.seeMarks,
+    examDuration: curr.examDuration || parsedCourse.examDuration,
+    totalMarks:
+      curr.totalMarks !== undefined && curr.totalMarks !== null && curr.totalMarks !== ''
+        ? curr.totalMarks
+        : parsedCourse.totalMarks,
+    credits:
+      curr.credits !== undefined && curr.credits !== null && curr.credits !== ''
+        ? curr.credits
+        : parsedCourse.credits,
+    ltp: curr.ltp || parsedCourse.ltp,
+    contactHours:
+      curr.contactHours !== undefined && curr.contactHours !== null && curr.contactHours !== ''
+        ? curr.contactHours
+        : parsedCourse.contactHours,
+  };
+
+  if (is2026) {
+    const retainedLtpsl = parseLtpsl2026(curr);
+    merged.schemeId = '2026';
+    merged.lectureHours = retainedLtpsl.l;
+    merged.tutorialHours = retainedLtpsl.t;
+    merged.practicalHours = retainedLtpsl.p;
+    merged.selfLearningHours = retainedLtpsl.sl;
+    merged.totalHours = retainedLtpsl.total;
+    merged.ltpsl = retainedLtpsl.ltpsl;
+    merged.ltp = retainedLtpsl.parenLtpsl;
+    merged.contactHours = retainedLtpsl.total;
+    merged.poPsoMapping = calculatePoAverages2026(merged.cos);
+  }
+
+  if (lockedAssignment) {
+    merged = applyAssignmentPrescriptions(merged, lockedAssignment, is2026);
+  }
+
+  const docValues = detectImportedSchemeValues(rawText);
+  let schemeValuesDiffer = false;
+
+  if (is2026) {
+    const currentLtpsl = merged.ltpsl || parseLtpsl2026(merged).ltpsl;
+    if (docValues.ltpsl && docValues.ltpsl !== currentLtpsl) {
+      schemeValuesDiffer = true;
+    } else if (docValues.ltp && docValues.ltp !== merged.ltp) {
+      schemeValuesDiffer = true;
+    }
+    if (
+      docValues.totalHours !== undefined &&
+      merged.totalHours !== undefined &&
+      Number(docValues.totalHours) !== Number(merged.totalHours)
+    ) {
+      schemeValuesDiffer = true;
+    }
+  } else if (docValues.ltp && merged.ltp) {
+    const normDocLtp = docValues.ltp.replace(/\s+/g, '');
+    const normMergedLtp = String(merged.ltp).trim().replace(/\s+/g, '');
+    const wrappedMergedLtp = normMergedLtp.startsWith('(') ? normMergedLtp : `(${normMergedLtp})`;
+    if (normDocLtp !== wrappedMergedLtp) {
+      schemeValuesDiffer = true;
+    }
+  }
+
+  if (
+    docValues.credits !== undefined &&
+    merged.credits !== undefined &&
+    merged.credits !== null &&
+    merged.credits !== '' &&
+    Number(docValues.credits) !== Number(merged.credits)
+  ) {
+    schemeValuesDiffer = true;
+  }
+
+  if (
+    docValues.category &&
+    merged.category &&
+    docValues.category.toUpperCase() !== String(merged.category).trim().toUpperCase()
+  ) {
+    schemeValuesDiffer = true;
+  }
+
+  return { course: merged, schemeValuesDiffer };
+}

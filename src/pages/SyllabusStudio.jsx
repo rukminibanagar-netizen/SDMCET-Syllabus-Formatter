@@ -28,6 +28,9 @@ import {
   calculatePoAverages2026,
   validateCourse2026,
   parseLtpsl2026,
+  applyAssignmentPrescriptions,
+  mergeImportedSyllabusContent,
+  normalizeImportTextForParser,
 } from '../constants/schemeConfigs';
 
 // Drafts are kept in this browser so a refresh does not lose work.
@@ -130,7 +133,12 @@ function Studio({
   const [submissionMeta, setSubmissionMeta] = useState(null);
   const [hodPreviewSaving, setHodPreviewSaving] = useState(false);
   const [hodPreviewError, setHodPreviewError] = useState('');
+  const [importWarning, setImportWarning] = useState('');
+  const [facultyAssignments, setFacultyAssignments] = useState([]);
+  const [loadedSubmissionCode, setLoadedSubmissionCode] = useState('');
   const [lockedAssignment, setLockedAssignment] = useState(null);
+  const facultyAssignmentsRef = useRef([]);
+  const appliedAssignmentKeyRef = useRef('');
   const editorWrapperRef = useRef(null);
   const feedbackTimer = useRef(null);
 
@@ -165,6 +173,31 @@ function Studio({
   }, [storageKey, course, isReadOnly, user?.role, submissionStatus]);
 
   useEffect(() => () => clearTimeout(feedbackTimer.current), []);
+
+  const findMatchingAssignment = (list, lookupCode) => {
+    if (!Array.isArray(list) || list.length === 0) return null;
+    if (isRealSubmission) {
+      const bySubId = list.find(
+        (a) => a.submissionId && String(a.submissionId) === String(courseId)
+      );
+      if (bySubId) return bySubId;
+    }
+    const cleanCode = String(lookupCode || '').trim().toUpperCase();
+    if (!cleanCode) return null;
+    return (
+      list.find(
+        (a) =>
+          String(a.courseCode || '').trim().toUpperCase() === cleanCode &&
+          Number(a.semester) === Number(sem) &&
+          a.category === type &&
+          (!a.schemeId || a.schemeId === scheme.id) &&
+          (doDepartmentsMatch(a.department, currentDept.id) ||
+            doDepartmentsMatch(a.department, currentDept.name))
+      ) ||
+      list.find((a) => String(a.courseCode || '').trim().toUpperCase() === cleanCode) ||
+      null
+    );
+  };
 
   // Sync draft / submission with backend
   useEffect(() => {
@@ -201,6 +234,28 @@ function Studio({
                   loaded.title;
                 loaded = { ...loaded, code: resolvedCode, title: resolvedTitle };
               }
+              const facultyObjId = data.facultyId?._id || data.facultyId;
+              const isOwner =
+                (facultyObjId && String(facultyObjId) === String(userObjId)) ||
+                (data.facultyEmail && user?.email && data.facultyEmail.toLowerCase() === user.email.toLowerCase()) ||
+                data.isLocal ||
+                user?.role === 'admin';
+              const isApprovedFaculty = user?.role === 'faculty' && data.status === 'approved_by_hod';
+              const willBeReadOnly = !isOwner || readOnlyMode || isApprovedFaculty;
+              const submissionCode = String(data.courseCode || loaded.code || '').trim().toUpperCase();
+              setLoadedSubmissionCode(submissionCode);
+
+              if (!willBeReadOnly && user?.role === 'faculty') {
+                const existingMatch = findMatchingAssignment(
+                  facultyAssignmentsRef.current,
+                  assignedCodeParam || submissionCode
+                );
+                if (existingMatch) {
+                  loaded = applyAssignmentPrescriptions(loaded, existingMatch, is2026);
+                  appliedAssignmentKeyRef.current = `${courseId}:${existingMatch._id || existingMatch.courseCode}`;
+                }
+              }
+
               setCourse(loaded);
               setSubmissionStatus(data.status);
               setHodRemarks(data.hodRemarks || '');
@@ -209,14 +264,7 @@ function Studio({
                 ownerDepartment: data.ownerDepartment || '',
                 department: data.department || '',
               });
-              const facultyObjId = data.facultyId?._id || data.facultyId;
-              const isOwner =
-                (facultyObjId && String(facultyObjId) === String(userObjId)) ||
-                (data.facultyEmail && user?.email && data.facultyEmail.toLowerCase() === user.email.toLowerCase()) ||
-                data.isLocal ||
-                user?.role === 'admin';
-              const isApprovedFaculty = user?.role === 'faculty' && data.status === 'approved_by_hod';
-              if (!isOwner || readOnlyMode || isApprovedFaculty) {
+              if (willBeReadOnly) {
                 setIsReadOnly(true);
                 setActiveTab('preview');
               }
@@ -229,6 +277,7 @@ function Studio({
         try {
           const local = JSON.parse(localStorage.getItem(localKey));
           if (local && local.syllabusData) {
+            setLoadedSubmissionCode(String(local.syllabusData.code || '').trim().toUpperCase());
             setCourse(hydrateLoadedCourse(local.syllabusData));
             setSubmissionStatus(local.status || 'draft');
             setHodRemarks(local.hodRemarks || '');
@@ -244,6 +293,9 @@ function Studio({
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (data && data.syllabusData) {
+            setLoadedSubmissionCode(
+              String(data.courseCode || data.syllabusData.code || '').trim().toUpperCase()
+            );
             setCourse(hydrateLoadedCourse(data.syllabusData));
             setSubmissionStatus(data.status);
             setHodRemarks(data.hodRemarks || '');
@@ -282,9 +334,11 @@ function Studio({
     }
   }, [user?.role, submissionStatus, isReadOnly, activeTab, searchParams, setSearchParams]);
 
-  // Fetch matching HOD assignment when opened with ?code= to prefill & lock code/title
+  // Fetch faculty's HOD assignments once per user session
   useEffect(() => {
-    if (!assignedCodeParam || user?.role !== 'faculty') {
+    if (user?.role !== 'faculty') {
+      facultyAssignmentsRef.current = [];
+      setFacultyAssignments([]);
       setLockedAssignment(null);
       return;
     }
@@ -298,59 +352,58 @@ function Studio({
       .then((res) => (res.ok ? res.json() : []))
       .then((list) => {
         if (cancelled || !Array.isArray(list)) return;
-        const match =
-          list.find(
-            (a) =>
-              String(a.courseCode || '').trim().toUpperCase() === assignedCodeParam &&
-              Number(a.semester) === Number(sem) &&
-              a.category === type &&
-              (!a.schemeId || a.schemeId === scheme.id) &&
-              (doDepartmentsMatch(a.department, currentDept.id) ||
-                doDepartmentsMatch(a.department, currentDept.name))
-          ) ||
-          list.find(
-            (a) => String(a.courseCode || '').trim().toUpperCase() === assignedCodeParam
-          );
-
-        if (match) {
-          setLockedAssignment(match);
-          const matchLtpsl = is2026 && match.ltp ? parseLtpsl2026({ ltp: match.ltp }) : null;
-          setCourse((prev) => ({
-            ...prev,
-            code: match.courseCode,
-            title: match.courseTitle,
-            ...(match.ltp ? { ltp: match.ltp } : {}),
-            ...(matchLtpsl
-              ? {
-                schemeId: '2026',
-                lectureHours: matchLtpsl.l,
-                tutorialHours: matchLtpsl.t,
-                practicalHours: matchLtpsl.p,
-                selfLearningHours: matchLtpsl.sl,
-                totalHours: matchLtpsl.total,
-                ltpsl: matchLtpsl.ltpsl,
-                ltp: matchLtpsl.parenLtpsl,
-                contactHours: matchLtpsl.total,
-              }
-              : {}),
-            ...(match.credits !== undefined && match.credits !== null
-              ? { credits: Number(match.credits) }
-              : {}),
-          }));
-        } else {
-          setLockedAssignment(null);
-          setCourse((prev) => ({
-            ...prev,
-            code: prev.code || assignedCodeParam,
-          }));
-        }
+        facultyAssignmentsRef.current = list;
+        setFacultyAssignments(list);
       })
       .catch(() => { });
 
     return () => {
       cancelled = true;
     };
-  }, [assignedCodeParam, user?.role, sem, type, scheme.id, currentDept.id, currentDept.name]);
+  }, [user?.role, user?.id, user?._id]);
+
+  // Resolve and apply matching HOD assignment (for both new?code=... and existing saved drafts)
+  useEffect(() => {
+    if (user?.role !== 'faculty') {
+      setLockedAssignment(null);
+      return;
+    }
+    const lookupCode = assignedCodeParam || loadedSubmissionCode;
+    const match = findMatchingAssignment(facultyAssignments, lookupCode);
+
+    if (match) {
+      setLockedAssignment(match);
+      if (!readOnlyMode && !isReadOnly) {
+        const applyKey = `${courseId}:${match._id || match.courseCode}`;
+        if (appliedAssignmentKeyRef.current !== applyKey) {
+          appliedAssignmentKeyRef.current = applyKey;
+          setCourse((prev) => applyAssignmentPrescriptions(prev, match, is2026));
+        }
+      }
+    } else {
+      setLockedAssignment(null);
+      if (assignedCodeParam && !readOnlyMode && !isReadOnly) {
+        setCourse((prev) => ({
+          ...prev,
+          code: prev.code || assignedCodeParam,
+        }));
+      }
+    }
+  }, [
+    facultyAssignments,
+    assignedCodeParam,
+    loadedSubmissionCode,
+    courseId,
+    user?.role,
+    sem,
+    type,
+    scheme.id,
+    currentDept.id,
+    currentDept.name,
+    readOnlyMode,
+    isReadOnly,
+    is2026,
+  ]);
 
   // Enforce read-only state on Course Code and Course Title inputs inside SyllabusEditor when locked
   useEffect(() => {
@@ -457,23 +510,25 @@ function Studio({
       alert('Please paste the faculty syllabus text first.');
       return;
     }
-    const parsed = parseRawSyllabusText(rawText, makeBlank());
+    const parsed = parseRawSyllabusText(normalizeImportTextForParser(rawText), makeBlank());
     parsed.poPsoMapping = is2026
       ? calculatePoAverages2026(parsed.cos)
       : calculatePoPsoAverages(parsed.cos);
-    if (is2026) {
-      const ltpsl = parseLtpsl2026(parsed);
-      parsed.schemeId = '2026';
-      parsed.lectureHours = ltpsl.l;
-      parsed.tutorialHours = ltpsl.t;
-      parsed.practicalHours = ltpsl.p;
-      parsed.selfLearningHours = ltpsl.sl;
-      parsed.totalHours = ltpsl.total;
-      parsed.ltpsl = ltpsl.ltpsl;
-      parsed.ltp = ltpsl.parenLtpsl;
-      parsed.contactHours = ltpsl.total;
-    }
-    setCourseLocked(parsed);
+
+    const { course: merged, schemeValuesDiffer } = mergeImportedSyllabusContent({
+      currentCourse: course,
+      parsedCourse: parsed,
+      rawText,
+      is2026,
+      lockedAssignment,
+    });
+
+    setImportWarning(
+      schemeValuesDiffer
+        ? 'Document values differ from the HOD-assigned scheme. Scheme values were retained.'
+        : ''
+    );
+    setCourseLocked(merged);
     setActiveTab('edit');
     flash('Text processed and mapped into fields successfully!', 3000);
   };
@@ -506,7 +561,12 @@ function Studio({
   // Reset all fields
   const handleReset = () => {
     if (window.confirm('Clear all fields and start a fresh blank syllabus?')) {
-      setCourseLocked(makeBlank());
+      setCourseLocked(
+        lockedAssignment
+          ? applyAssignmentPrescriptions(makeBlank(), lockedAssignment, is2026)
+          : makeBlank()
+      );
+      setImportWarning('');
       setRawText('');
     }
   };
@@ -765,6 +825,13 @@ function Studio({
         <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{feedback}</span>
+        </div>
+      )}
+
+      {importWarning && (
+        <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span>{importWarning}</span>
         </div>
       )}
 
