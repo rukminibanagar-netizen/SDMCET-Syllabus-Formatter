@@ -1,7 +1,8 @@
+
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, Edit3, Trash2, Eye, BookOpen, AlertCircle } from 'lucide-react';
-import { UG_DEPARTMENTS, PG_DEPARTMENTS } from '../data/departments';
+import { UG_DEPARTMENTS, PG_DEPARTMENTS, getAnyDepartmentById, isTeachingDepartment } from '../data/departments';
 import { SCHEMES, SEMESTER_COUNT } from '../data/schemes';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../api';
@@ -28,7 +29,9 @@ export default function SchemeCourses() {
   const navigate = useNavigate();
 
   const type = category === 'pg' ? 'pg' : 'ug';
-  const currentDept = (type === 'pg' ? PG_DEPARTMENTS : UG_DEPARTMENTS).find((d) => d.id === deptId);
+  const currentDept =
+    (type === 'pg' ? PG_DEPARTMENTS : UG_DEPARTMENTS).find((d) => d.id === deptId) ||
+    (type === 'ug' ? getAnyDepartmentById(deptId) : null);
   const scheme = SCHEMES.find((s) => s.id === schemeId);
   const semNum = Number(sem);
 
@@ -55,8 +58,8 @@ export default function SchemeCourses() {
         ),
         isFaculty && token
           ? fetch(`${API_URL}/syllabus/my-assignments`, {
-              headers: { Authorization: `Bearer ${token}` },
-            }).catch(() => null)
+            headers: { Authorization: `Bearer ${token}` },
+          }).catch(() => null)
           : Promise.resolve(null),
       ]);
 
@@ -214,29 +217,29 @@ export default function SchemeCourses() {
   const userObjId = user?.id || user?._id;
   const unstartedAssignedRows = isFacultyRole
     ? assignedCourses
-        .filter((a) => {
-          if (a.submissionId) return false;
-          const codeUpper = String(a.courseCode || '').trim().toUpperCase();
-          return !courses.some((c) => {
-            const facId = c.facultyId?._id || c.facultyId;
-            const ownedByMe =
-              (facId && String(facId) === String(userObjId)) ||
-              (c.facultyEmail && user?.email && c.facultyEmail.toLowerCase() === user.email.toLowerCase());
-            return ownedByMe && String(c.courseCode || '').trim().toUpperCase() === codeUpper;
-          });
-        })
-        .map((a) => ({
-          _id: `assigned-${a._id}`,
-          courseCode: a.courseCode,
-          courseTitle: a.courseTitle,
-          facultyId: userObjId,
-          facultyName: user?.name || a.facultyName,
-          facultyEmail: user?.email || a.facultyEmail,
-          assignedByName: a.assignedByName,
-          updatedAt: a.createdAt,
-          status: 'not_started',
-          isUnstartedAssignment: true,
-        }))
+      .filter((a) => {
+        if (a.submissionId) return false;
+        const codeUpper = String(a.courseCode || '').trim().toUpperCase();
+        return !courses.some((c) => {
+          const facId = c.facultyId?._id || c.facultyId;
+          const ownedByMe =
+            (facId && String(facId) === String(userObjId)) ||
+            (c.facultyEmail && user?.email && c.facultyEmail.toLowerCase() === user.email.toLowerCase());
+          return ownedByMe && String(c.courseCode || '').trim().toUpperCase() === codeUpper;
+        });
+      })
+      .map((a) => ({
+        _id: `assigned-${a._id}`,
+        courseCode: a.courseCode,
+        courseTitle: a.courseTitle,
+        facultyId: userObjId,
+        facultyName: user?.name || a.facultyName,
+        facultyEmail: user?.email || a.facultyEmail,
+        assignedByName: a.assignedByName,
+        updatedAt: a.createdAt,
+        status: 'not_started',
+        isUnstartedAssignment: true,
+      }))
     : [];
   const displayCourses = [...unstartedAssignedRows, ...courses];
 
@@ -245,11 +248,11 @@ export default function SchemeCourses() {
       {/* Top back navigation */}
       <div>
         <Link
-          to={`/${category}/${currentDept.id}/semester/${semNum}`}
+          to={isTeachingDepartment(currentDept.id) ? '/home' : `/${category}/${currentDept.id}/semester/${semNum}`}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 bg-white/10 hover:bg-white/20 border border-white/20 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Back to schemes
+          {isTeachingDepartment(currentDept.id) ? 'Back to home' : 'Back to schemes'}
         </Link>
       </div>
 
