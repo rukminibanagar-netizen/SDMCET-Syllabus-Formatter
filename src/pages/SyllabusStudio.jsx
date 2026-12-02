@@ -126,9 +126,24 @@ function Studio({
   const [saving, setSaving] = useState(false);
   const [isReadOnly, setIsReadOnly] = useState(readOnlyMode);
   const [authorInfo, setAuthorInfo] = useState('');
+  const [submissionMeta, setSubmissionMeta] = useState(null);
+  const [hodPreviewSaving, setHodPreviewSaving] = useState(false);
+  const [hodPreviewError, setHodPreviewError] = useState('');
   const [lockedAssignment, setLockedAssignment] = useState(null);
   const editorWrapperRef = useRef(null);
   const feedbackTimer = useRef(null);
+
+  const isRealSubmission = Boolean(
+    courseId && courseId !== 'new' && courseId !== 'default' && !courseId.startsWith('draft-')
+  );
+  const isCommonBshSubject = Boolean(
+    isTeachingDepartment(currentDept.id) ||
+      submissionMeta?.isCommon ||
+      isTeachingDepartment(submissionMeta?.ownerDepartment || submissionMeta?.department)
+  );
+  const canHodEditCommonInPreview = Boolean(
+    user?.role === 'hod' && isRealSubmission && isCommonBshSubject
+  );
 
   const setCourseLocked = (updater) => {
     setCourse((prev) => {
@@ -186,6 +201,11 @@ function Studio({
               setCourse(loaded);
               setSubmissionStatus(data.status);
               setHodRemarks(data.hodRemarks || '');
+              setSubmissionMeta({
+                isCommon: Boolean(data.isCommon),
+                ownerDepartment: data.ownerDepartment || '',
+                department: data.department || '',
+              });
               const facultyObjId = data.facultyId?._id || data.facultyId;
               const isOwner =
                 (facultyObjId && String(facultyObjId) === String(userObjId)) ||
@@ -456,6 +476,59 @@ function Studio({
     }
   };
 
+  const handleSaveHodCommonPreview = async () => {
+    if (!canHodEditCommonInPreview) return;
+    const trimmedCode = String(course.code || '').trim().toUpperCase();
+    const trimmedTitle = String(course.title || '').trim();
+    if (!trimmedCode || !trimmedTitle) {
+      setHodPreviewError('Course Code and Course Title are required.');
+      return;
+    }
+
+    setHodPreviewError('');
+    setHodPreviewSaving(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch(`${API_URL}/syllabus/hod/common-preview/${courseId}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          branch: effectiveBranchId,
+          courseCode: trimmedCode,
+          courseTitle: trimmedTitle,
+          syllabusData: { ...course, code: trimmedCode, title: trimmedTitle },
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Failed to save changes.');
+
+      setCourse((prev) => ({
+        ...prev,
+        code: data.submission?.courseCode || trimmedCode,
+        title: data.submission?.courseTitle || trimmedTitle,
+      }));
+      if (effectiveBranchId) {
+        const nextParams = new URLSearchParams(window.location.search);
+        nextParams.set('mode', 'view');
+        nextParams.set('branch', effectiveBranchId);
+        nextParams.set('code', data.submission?.courseCode || trimmedCode);
+        nextParams.set('title', data.submission?.courseTitle || trimmedTitle);
+        navigate(
+          `/syllabus/${type}/${currentDept.id}/${sem}/${scheme.id}/${courseId}?${nextParams.toString()}`,
+          { replace: true }
+        );
+      }
+      flash(data.message || 'Saved common subject changes!', 4000);
+    } catch (err) {
+      setHodPreviewError(err.message || 'Failed to save changes.');
+    } finally {
+      setHodPreviewSaving(false);
+    }
+  };
+
   // The print layout only shows the formatted syllabus, so open the preview first
   const handlePrint = () => {
     setActiveTab('preview');
@@ -581,8 +654,17 @@ function Studio({
             </>
           ) : (
             <div className="px-3.5 py-2 rounded-2xl bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 border border-slate-200">
-              <Eye className="w-3.5 h-3.5 text-slate-500" />
-              <span>Read-Only {authorInfo ? `• Author: ${authorInfo}` : ''}</span>
+              {canHodEditCommonInPreview ? (
+                <>
+                  <Edit3 className="w-3.5 h-3.5 text-orange-600" />
+                  <span>HOD Preview Edit (Common BSH)</span>
+                </>
+              ) : (
+                <>
+                  <Eye className="w-3.5 h-3.5 text-slate-500" />
+                  <span>Read-Only {authorInfo ? `• Author: ${authorInfo}` : ''}</span>
+                </>
+              )}
             </div>
           )}
 
@@ -598,7 +680,7 @@ function Studio({
         </div>
       </div>
 
-      {isReadOnly && (
+      {isReadOnly && !canHodEditCommonInPreview && (
         <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
           <span>
@@ -723,14 +805,74 @@ function Studio({
       {/* TAB 3: OFFICIAL SDMCET FORMATTED DOCUMENT PREVIEW */}
       {activeTab === 'preview' && (
         <div className="space-y-4">
-          <div className="max-w-4xl mx-auto p-3.5 bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl text-xs flex items-start gap-2 shadow-sm no-print">
-            <Edit3 className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-            <span>
-              This page is editable: click any text to change it, then click outside it to save (Esc cancels).
-              Changes also update the Author / Edit form. To add or remove COs, units or books, use the Author /
-              Edit tab.
-            </span>
-          </div>
+          {(!isReadOnly || canHodEditCommonInPreview) && (
+            <div className="max-w-4xl mx-auto p-3.5 bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl text-xs flex items-start gap-2 shadow-sm no-print">
+              <Edit3 className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
+              <span>
+                {canHodEditCommonInPreview && isReadOnly
+                  ? 'HOD Edit Mode (BSH / Common Subject): Click Course Code or Course Title on the syllabus below (or edit in the bar below) and click Save Changes.'
+                  : 'This page is editable: click any text to change it, then click outside it to save (Esc cancels). Changes also update the Author / Edit form. To add or remove COs, units or books, use the Author / Edit tab.'}
+              </span>
+            </div>
+          )}
+
+          {canHodEditCommonInPreview && (
+            <div className="max-w-4xl mx-auto bg-white border border-orange-200 rounded-2xl p-4 shadow-sm no-print space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-xs font-extrabold text-slate-900">
+                    Edit BSH / Common Subject ({effectiveBranchId ? `${footerDept?.code || effectiveBranchId.toUpperCase()} Variant` : 'Common Subject'})
+                  </span>
+                  <p className="text-[11px] text-slate-500">
+                    Update the Course Code &amp; Course Title directly from Official Preview and save to MongoDB.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSaveHodCommonPreview}
+                  disabled={hodPreviewSaving}
+                  className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>{hodPreviewSaving ? 'Saving...' : 'Save Changes'}</span>
+                </button>
+              </div>
+
+              {hodPreviewError && (
+                <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{hodPreviewError}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                <div className="sm:col-span-4">
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Course Code
+                  </label>
+                  <input
+                    type="text"
+                    value={course.code || ''}
+                    onChange={(e) => setCourse((prev) => ({ ...prev, code: e.target.value.toUpperCase() }))}
+                    placeholder="e.g. 26UMATCS11"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+                <div className="sm:col-span-8">
+                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                    Course Title
+                  </label>
+                  <input
+                    type="text"
+                    value={course.title || ''}
+                    onChange={(e) => setCourse((prev) => ({ ...prev, title: e.target.value }))}
+                    placeholder="e.g. Mathematics -I for CS stream"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Typography & Layout Formatting Toolbar */}
           <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-2xl p-4 shadow-sm no-print">
@@ -876,7 +1018,7 @@ function Studio({
             course={course}
             schemeId={scheme.id}
             footerLeft={footerLeft}
-            editable={!isReadOnly}
+            editable={!isReadOnly || canHodEditCommonInPreview}
             onCourseChange={setCourseLocked}
             formatting={formatting}
             isLastCourse={true}

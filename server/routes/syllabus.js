@@ -1118,6 +1118,214 @@ router.patch('/hod/assignments/:id/variants', requireAuth, requireHOD, async (re
   }
 });
 
+// PATCH /api/syllabus/hod/common-preview/:submissionId - Allow HOD to edit BSH/common subject (or branch variant) in preview
+router.patch('/hod/common-preview/:submissionId', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const { submissionId } = req.params;
+    const { branch, courseCode, courseTitle, syllabusData } = req.body || {};
+
+    if (!mongoose.Types.ObjectId.isValid(submissionId)) {
+      return res.status(400).json({ message: 'Invalid submission ID.' });
+    }
+
+    const submission = await SyllabusSubmission.findById(submissionId);
+    if (!submission) {
+      return res.status(404).json({ message: 'Course submission not found.' });
+    }
+
+    const isCommonSub =
+      Boolean(submission.isCommon) ||
+      isTeachingDepartment(submission.ownerDepartment || submission.department);
+    if (!isCommonSub) {
+      return res.status(403).json({
+        message: 'Only BSH (common) subjects can be edited from the official preview.',
+      });
+    }
+
+    const trimmedCode = String(courseCode || '').trim().toUpperCase();
+    const trimmedTitle = String(courseTitle || '').trim();
+    if (!trimmedCode || !trimmedTitle) {
+      return res.status(400).json({ message: 'Course Code and Course Title are required.' });
+    }
+
+    const isBshHod =
+      req.user.role === 'admin' || isTeachingDepartment(req.user.department);
+    const reqBranchId = branch ? getCanonicalDeptId(branch) : '';
+
+    if (!isBshHod) {
+      const targetBranchId = getCanonicalDeptId(req.user.department);
+      if (!targetBranchId) {
+        return res.status(403).json({ message: 'Department not resolved for your HOD account.' });
+      }
+      if (reqBranchId && reqBranchId !== targetBranchId) {
+        return res.status(403).json({
+          message: 'Permission denied: you can only edit your own branch code and title.',
+        });
+      }
+      const applies = (submission.appliesTo || []).map(getCanonicalDeptId);
+      if (!applies.includes(targetBranchId)) {
+        return res.status(403).json({
+          message: 'This common subject does not apply to your department.',
+        });
+      }
+
+      const nextVariants = (submission.branchVariants || []).map((v) => ({
+        departmentId: getCanonicalDeptId(v.departmentId),
+        courseCode: String(v.courseCode || '').trim().toUpperCase(),
+        courseTitle: String(v.courseTitle || '').trim(),
+      }));
+      const duplicateOther = nextVariants.find(
+        (v) => v.departmentId !== targetBranchId && v.courseCode === trimmedCode
+      );
+      if (duplicateOther) {
+        return res.status(400).json({
+          message: `Duplicate course code "${trimmedCode}" already used by branch "${duplicateOther.departmentId}".`,
+        });
+      }
+
+      const idx = nextVariants.findIndex((v) => v.departmentId === targetBranchId);
+      if (idx >= 0) {
+        nextVariants[idx] = {
+          departmentId: targetBranchId,
+          courseCode: trimmedCode,
+          courseTitle: trimmedTitle,
+        };
+      } else {
+        nextVariants.push({
+          departmentId: targetBranchId,
+          courseCode: trimmedCode,
+          courseTitle: trimmedTitle,
+        });
+      }
+
+      submission.branchVariants = nextVariants;
+      await submission.save();
+
+      const relatedAssignments = await CourseAssignment.find({
+        facultyId: submission.facultyId,
+        semester: submission.semester,
+        isCommon: true,
+      });
+      for (const a of relatedAssignments) {
+        if (findMatchingSubmissionForAssignment(a, [submission])) {
+          a.branchVariants = nextVariants;
+          await a.save();
+        }
+      }
+
+      const resolvedObj = submission.toObject ? submission.toObject() : { ...submission };
+      resolvedObj.courseCode = trimmedCode;
+      resolvedObj.courseTitle = trimmedTitle;
+      resolvedObj.syllabusData = {
+        ...(resolvedObj.syllabusData || {}),
+        code: trimmedCode,
+        title: trimmedTitle,
+      };
+      return res.json({
+        success: true,
+        submission: resolvedObj,
+        message: `Updated ${targetBranchId.toUpperCase()} course details to ${trimmedCode} — ${trimmedTitle}.`,
+      });
+    }
+
+    // BSH HOD (or Admin): if targeting a specific branch, update that variant; otherwise update base common submission
+    if (reqBranchId && !isTeachingDepartment(reqBranchId)) {
+      const nextVariants = (submission.branchVariants || []).map((v) => ({
+        departmentId: getCanonicalDeptId(v.departmentId),
+        courseCode: String(v.courseCode || '').trim().toUpperCase(),
+        courseTitle: String(v.courseTitle || '').trim(),
+      }));
+      const idx = nextVariants.findIndex((v) => v.departmentId === reqBranchId);
+      if (idx >= 0) {
+        nextVariants[idx] = {
+          departmentId: reqBranchId,
+          courseCode: trimmedCode,
+          courseTitle: trimmedTitle,
+        };
+      } else {
+        nextVariants.push({
+          departmentId: reqBranchId,
+          courseCode: trimmedCode,
+          courseTitle: trimmedTitle,
+        });
+      }
+      submission.branchVariants = nextVariants;
+      await submission.save();
+
+      const relatedAssignments = await CourseAssignment.find({
+        facultyId: submission.facultyId,
+        semester: submission.semester,
+        isCommon: true,
+      });
+      for (const a of relatedAssignments) {
+        if (findMatchingSubmissionForAssignment(a, [submission])) {
+          a.branchVariants = nextVariants;
+          await a.save();
+        }
+      }
+
+      const resolvedObj = submission.toObject ? submission.toObject() : { ...submission };
+      resolvedObj.courseCode = trimmedCode;
+      resolvedObj.courseTitle = trimmedTitle;
+      resolvedObj.syllabusData = {
+        ...(resolvedObj.syllabusData || {}),
+        code: trimmedCode,
+        title: trimmedTitle,
+      };
+      return res.json({
+        success: true,
+        submission: resolvedObj,
+        message: `Updated ${reqBranchId.toUpperCase()} variant to ${trimmedCode} — ${trimmedTitle}.`,
+      });
+    }
+
+    const oldCode = submission.courseCode;
+    const baseData =
+      syllabusData && typeof syllabusData === 'object'
+        ? isScheme2026Id(submission.schemeId)
+          ? normalizeSyllabus2026(syllabusData)
+          : syllabusData
+        : submission.syllabusData || {};
+    submission.courseCode = trimmedCode;
+    submission.courseTitle = trimmedTitle;
+    submission.syllabusData = {
+      ...baseData,
+      code: trimmedCode,
+      title: trimmedTitle,
+    };
+    await submission.save();
+
+    const relatedAssignments = await CourseAssignment.find({
+      facultyId: submission.facultyId,
+      semester: submission.semester,
+      isCommon: true,
+    });
+    const matchedAssignment = relatedAssignments.find(
+      (a) => String(a.courseCode || '').trim().toUpperCase() === String(oldCode || '').trim().toUpperCase()
+    );
+    if (matchedAssignment) {
+      matchedAssignment.courseTitle = trimmedTitle;
+      if (trimmedCode !== oldCode) {
+        matchedAssignment.courseCode = trimmedCode;
+      }
+      try {
+        await matchedAssignment.save();
+      } catch {
+        // Ignore unique index collision if another assignment already holds trimmedCode
+      }
+    }
+
+    res.json({
+      success: true,
+      submission,
+      message: `Updated common subject ${trimmedCode} — ${trimmedTitle}.`,
+    });
+  } catch (err) {
+    console.error('Error updating common subject in preview:', err);
+    res.status(500).json({ message: err.message || 'Error updating common subject.' });
+  }
+});
+
 // DELETE /api/syllabus/hod/assignments/:id - Remove assignment only if faculty has not started
 router.delete('/hod/assignments/:id', requireAuth, requireHOD, async (req, res) => {
   try {
