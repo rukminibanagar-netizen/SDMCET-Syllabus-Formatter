@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { calculatePoPsoAverages } from '../services/syllabusParser';
+import { calculatePoPsoAverages, splitTrailingCoMapping } from '../services/syllabusParser';
 import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
 import {
   isScheme2026,
@@ -349,12 +349,12 @@ export function cleanCoTextAndMappings(co) {
   let mod = co.moderate || '';
   let sli = co.slight || '';
 
-  const mapMatch = text.match(/^(.*?)\s+((?:[0-9, ]+)|-)\s+((?:[0-9, ]+)|-)\s+((?:[0-9, ]+)|-)\s*$/);
+  const mapMatch = splitTrailingCoMapping(text);
   if (mapMatch) {
-    text = mapMatch[1].trim();
-    if (!sub || sub === '-') sub = mapMatch[2].trim();
-    if (!mod || mod === '-') mod = mapMatch[3].trim();
-    if (!sli || sli === '-') sli = mapMatch[4].trim();
+    text = mapMatch.text;
+    if (!sub || sub === '-') sub = mapMatch.substantial;
+    if (!mod || mod === '-') mod = mapMatch.moderate;
+    if (!sli || sli === '-') sli = mapMatch.slight;
   }
 
   return { ...co, text, substantial: sub, moderate: mod, slight: sli };
