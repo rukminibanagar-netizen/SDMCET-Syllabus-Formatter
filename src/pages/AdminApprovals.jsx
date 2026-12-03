@@ -17,11 +17,47 @@ import {
   XCircle,
   FileText,
   Award,
+  Trash2,
 } from 'lucide-react';
 import { API_URL } from '../api';
 import { useAuth } from '../context/AuthContext';
 import SyllabusDocument from '../components/SyllabusDocument';
 import { doDepartmentsMatch } from '../utils/deptHelper';
+
+export function formatBookSemesterLabel(book) {
+  if (!book) return '';
+  const sem = Number(book.semester);
+  if (Number.isInteger(sem) && sem > 0) {
+    return `Semester ${sem}`;
+  }
+  const fromArray = Array.isArray(book.semesters)
+    ? Array.from(
+        new Set(book.semesters.map(Number).filter((n) => Number.isInteger(n) && n > 0))
+      ).sort((a, b) => a - b)
+    : [];
+  const fromCourses = Array.isArray(book.mergedSyllabusData)
+    ? Array.from(
+        new Set(
+          book.mergedSyllabusData
+            .map((c) => Number(c?.semester))
+            .filter((n) => Number.isInteger(n) && n > 0)
+        )
+      ).sort((a, b) => a - b)
+    : [];
+  const sems = fromArray.length > 0 ? fromArray : fromCourses;
+  if (sems.length === 1) {
+    return `Semester ${sems[0]}`;
+  }
+  if (sems.length > 1) {
+    const yr = Number(book.year) || Math.ceil(sems[0] / 2);
+    return `Year ${yr} (Sem ${sems.join(' & ')})`;
+  }
+  const yr = Number(book.year);
+  if (Number.isInteger(yr) && yr > 0) {
+    return `Year ${yr} (Sem ${yr * 2 - 1} & ${yr * 2})`;
+  }
+  return 'All Semesters';
+}
 
 export default function AdminApprovals() {
   const navigate = useNavigate();
@@ -38,6 +74,7 @@ export default function AdminApprovals() {
   const [selectedBook, setSelectedBook] = useState(null);
   const [adminRemarks, setAdminRemarks] = useState('');
   const [bookActionLoading, setBookActionLoading] = useState(false);
+  const [deletingBookId, setDeletingBookId] = useState(null);
 
   // Change HOD modal state
   const [changeHodModal, setChangeHodModal] = useState(null);
@@ -285,6 +322,40 @@ export default function AdminApprovals() {
       setError(err.message);
     } finally {
       setBookActionLoading(false);
+    }
+  };
+
+  const handleDeleteBook = async (book) => {
+    if (!book?._id) return;
+    const deptLabel = book.departmentName || (book.department ? book.department.toUpperCase() : '');
+    const semLabel = formatBookSemesterLabel(book);
+    if (!window.confirm(`Are you sure you want to delete this syllabus book (${deptLabel} — ${semLabel})?`)) {
+      return;
+    }
+    setDeletingBookId(book._id);
+    setError('');
+    setMessage('');
+    try {
+      const res = await fetch(`${API_URL}/syllabus/admin/books/${book._id}`, {
+        method: 'DELETE',
+        headers: authHeaders,
+      });
+      if (res.status === 401 || res.status === 403) {
+        logout();
+        return;
+      }
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Delete failed.');
+
+      if (selectedBook?._id === book._id) {
+        setSelectedBook(null);
+      }
+      setDepartmentBooks((prev) => prev.filter((item) => item._id !== book._id));
+      setMessage(data.message || 'Department syllabus book deleted.');
+    } catch (err) {
+      setError(err.message || 'Failed to delete syllabus book.');
+    } finally {
+      setDeletingBookId(null);
     }
   };
 
@@ -616,7 +687,7 @@ export default function AdminApprovals() {
                               {book.departmentName || book.department.toUpperCase()}
                             </span>
                             <span className="font-mono text-xs px-2 py-0.5 rounded-md bg-orange-500/20 text-orange-300 font-bold border border-orange-500/30">
-                              Semester {book.semester}
+                              {formatBookSemesterLabel(book)}
                             </span>
                             <span className="text-xs text-slate-400">
                               ({book.scheme})
@@ -669,6 +740,16 @@ export default function AdminApprovals() {
                             <Eye className="w-3.5 h-3.5" />
                             <span>Inspect & Review</span>
                           </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteBook(book)}
+                            disabled={deletingBookId === book._id}
+                            title="Delete"
+                            aria-label="Delete"
+                            className="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/15 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </div>
 
@@ -694,7 +775,7 @@ export default function AdminApprovals() {
                 <div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold px-2 py-0.5 rounded bg-orange-500 text-white">
-                      Semester {selectedBook.semester}
+                      {formatBookSemesterLabel(selectedBook)}
                     </span>
                     <h3 className="text-lg font-black text-white">
                       {selectedBook.departmentName || selectedBook.department.toUpperCase()} • Syllabus Book
@@ -758,7 +839,7 @@ export default function AdminApprovals() {
                     <div key={i} className="bg-white rounded-2xl p-4 shadow border border-slate-200">
                       <SyllabusDocument
                         course={courseData}
-                        footerLeft={`Semester ${selectedBook.semester} • ${selectedBook.departmentName || selectedBook.department.toUpperCase()}`}
+                        footerLeft={`${Number(courseData?.semester) > 0 ? `Semester ${courseData.semester}` : formatBookSemesterLabel(selectedBook)} • ${selectedBook.departmentName || selectedBook.department.toUpperCase()}`}
                         editable={false}
                       />
                     </div>

@@ -2256,6 +2256,29 @@ router.patch('/admin/review-book/:id', requireAuth, requireAdmin, async (req, re
   }
 });
 
+// DELETE /api/syllabus/admin/books/:id - Admin deletes a compiled DepartmentBook
+router.delete('/admin/books/:id', requireAuth, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid department book ID.' });
+    }
+
+    const deleted = await DepartmentBook.findByIdAndDelete(id);
+    if (!deleted) {
+      return res.status(404).json({ message: 'Department book not found.' });
+    }
+
+    res.json({
+      success: true,
+      message: 'Department syllabus book deleted successfully.',
+    });
+  } catch (err) {
+    console.error('Error deleting department book:', err);
+    res.status(500).json({ message: 'Error deleting department book.' });
+  }
+});
+
 // -------------------------------------------------------------
 // GENERAL / PUBLISHED VIEW
 // -------------------------------------------------------------
