@@ -5,6 +5,10 @@ import {
   parseLtpsl2026,
 } from '../constants/schemeConfigs';
 import { getAnyDepartmentById } from '../data/departments';
+import {
+  extractElectiveGroupLabel,
+  getElectiveGroupKey,
+} from '../utils/electiveNumbering';
 
 // Reuse landscape page height budgets from the shared A4 landscape layout
 const SCHEME_USABLE_HEIGHT_MM = 155;
@@ -20,7 +24,6 @@ const SCHEME_NOTE_HEIGHT_MM = 10.0;
 const SCHEME_SAFETY_MARGIN_MM = 4.0;
 
 const ROMAN_SEMS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
-const ROMAN_NUMERALS_LIST = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 /**
  * Resolves full Teaching Department / Question Paper Setting Board name
@@ -178,16 +181,11 @@ function createScheme2026Row(course, displayType, bookDeptName, kindOverride) {
   };
 }
 
-function buildElectiveGroupsList2026(courses, type, bookDeptName) {
+function buildElectiveGroupsList2026(courses, type, bookDeptName, startOffset = 0) {
   if (!courses || courses.length === 0) return [];
   const groupsMap = new Map();
   courses.forEach((c) => {
-    const code = (c.code || c.courseCode || '').trim();
-    const groupKey = c.electiveGroup
-      ? String(c.electiveGroup).trim()
-      : code.length > 1
-        ? code.slice(0, -1)
-        : code;
+    const groupKey = getElectiveGroupKey(c);
     if (!groupsMap.has(groupKey)) groupsMap.set(groupKey, []);
     groupsMap.get(groupKey).push(c);
   });
@@ -201,12 +199,7 @@ function buildElectiveGroupsList2026(courses, type, bookDeptName) {
         (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || '')
       );
     const firstCourse = groupCourses[0];
-    let label = ROMAN_NUMERALS_LIST[idx] || String(idx + 1);
-    if (firstCourse.electiveGroup) {
-      const egStr = String(firstCourse.electiveGroup).trim();
-      const m = egStr.match(/(?:Program|Open)?\s*Elective\s*(?:Course)?\s*[–-]?\s*([IVXLCDM\d]+)$/i);
-      label = m ? m[1] : egStr;
-    }
+    const { label } = extractElectiveGroupLabel(firstCourse, idx, startOffset);
     const title =
       type === 'PEC'
         ? `Program Elective Course – ${label}`
@@ -275,6 +268,7 @@ export function buildScheme2026Pages({
   deptName,
   currentAy,
   preContent = {},
+  electiveOffsets = { PEC: 0, OEC: 0 },
 }) {
   const classified = (semCourses || []).map((c) => ({
     raw: c,
@@ -284,8 +278,18 @@ export function buildScheme2026Pages({
   const pecCourses = classified.filter((item) => item.kind === 'PEC').map((item) => item.raw);
   const oecCourses = classified.filter((item) => item.kind === 'OEC').map((item) => item.raw);
 
-  const pecGroups = buildElectiveGroupsList2026(pecCourses, 'PEC', deptName);
-  const oecGroups = buildElectiveGroupsList2026(oecCourses, 'OEC', deptName);
+  const pecGroups = buildElectiveGroupsList2026(
+    pecCourses,
+    'PEC',
+    deptName,
+    Number(electiveOffsets?.PEC) || 0
+  );
+  const oecGroups = buildElectiveGroupsList2026(
+    oecCourses,
+    'OEC',
+    deptName,
+    Number(electiveOffsets?.OEC) || 0
+  );
 
   const sortByCode = (a, b) =>
     (a.code || a.courseCode || '').localeCompare(b.code || b.courseCode || '');

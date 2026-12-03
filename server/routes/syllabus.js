@@ -16,6 +16,7 @@ const {
   doDepartmentsMatch,
   isTeachingDepartment,
 } = require('../utils/deptHelper');
+const { computePriorElectiveOffsets } = require('../utils/electiveHelper');
 
 const router = express.Router();
 
@@ -2051,9 +2052,14 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
     }
 
     const totalCourses = mergedData.length;
+    const enrichedBook = await withPriorElectiveOffsets(book, {
+      department,
+      schemeId,
+      category,
+    });
     res.json({
       success: true,
-      book,
+      book: enrichedBook,
       courseCount: totalCourses,
       message: `Successfully compiled ${totalCourses} subjects${importedCommon.length > 0 ? ` (including ${importedCommon.length} common)` : ''} with pre-content into Department Syllabus Book.`,
     });
@@ -2107,6 +2113,47 @@ router.post('/hod/submit-to-admin/:bookId', requireAuth, requireHOD, async (req,
   }
 });
 
+async function withPriorElectiveOffsets(
+  bookDoc,
+  { department, schemeId, category, publishedOnly = false } = {}
+) {
+  if (!bookDoc) return null;
+  const plain = typeof bookDoc.toObject === 'function' ? bookDoc.toObject() : { ...bookDoc };
+  plain.priorElectiveOffsets = await computePriorElectiveOffsets({
+    department: plain.department || department,
+    schemeId: plain.schemeId || schemeId,
+    category: plain.category || category,
+    publishedOnly,
+    DepartmentBook,
+    SyllabusSubmission,
+    buildDepartmentFilter,
+    isTeachingDepartment,
+  });
+  return plain;
+}
+
+// GET /api/syllabus/hod/elective-offsets - Compute prior-semester elective counts for department & scheme
+router.get('/hod/elective-offsets', requireAuth, requireHOD, async (req, res) => {
+  try {
+    const { department, schemeId, category } = req.query;
+    const dept = department || req.user.department;
+    const offsets = await computePriorElectiveOffsets({
+      department: dept,
+      schemeId: schemeId || '',
+      category: category || '',
+      publishedOnly: false,
+      DepartmentBook,
+      SyllabusSubmission,
+      buildDepartmentFilter,
+      isTeachingDepartment,
+    });
+    res.json(offsets);
+  } catch (err) {
+    console.error('Error computing elective offsets:', err);
+    res.status(500).json({ message: 'Error computing elective offsets.' });
+  }
+});
+
 // GET /api/syllabus/hod/department-book - Fetch current book for HOD
 router.get('/hod/department-book', requireAuth, requireHOD, async (req, res) => {
   try {
@@ -2143,7 +2190,9 @@ router.get('/hod/department-book', requireAuth, requireHOD, async (req, res) => 
       book = await DepartmentBook.findOne(filter).populate('courseSubmissions');
     }
 
-    res.json(book || null);
+    if (!book) return res.json(null);
+    const enrichedBook = await withPriorElectiveOffsets(book, { department, schemeId });
+    res.json(enrichedBook);
   } catch (err) {
     res.status(500).json({ message: 'Error fetching department book.' });
   }
@@ -2221,7 +2270,13 @@ router.get('/published', requireAuth, async (req, res) => {
     if (schemeId) filter.schemeId = schemeId;
 
     const book = await DepartmentBook.findOne(filter);
-    res.json(book || null);
+    if (!book) return res.json(null);
+    const enrichedBook = await withPriorElectiveOffsets(book, {
+      department,
+      schemeId,
+      publishedOnly: true,
+    });
+    res.json(enrichedBook);
   } catch (err) {
     res.status(500).json({ message: 'Error fetching published syllabus.' });
   }

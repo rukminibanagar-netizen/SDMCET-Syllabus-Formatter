@@ -11,10 +11,15 @@ import {
   parseLtpsl2026,
 } from '../constants/schemeConfigs';
 import Scheme2026TablePage, { buildScheme2026Pages } from './Scheme2026Table';
+import {
+  extractElectiveGroupLabel,
+  getElectiveGroupKey,
+  computeNextElectiveHighest,
+  getElectiveCategoryFromCourse,
+} from '../utils/electiveNumbering';
 
 // Roman numerals for semesters & years
 const ROMAN_SEMS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
-const ROMAN_NUMERALS_LIST = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 // ============================================================================
 // Scheme of Teaching and Examinations: Height & Flow Constants (tunable)
@@ -42,18 +47,12 @@ export function getSchemeKind(course) {
     Boolean(course.isAudit);
   if (isAudit) return 'audit';
 
-  const code = (course.code || course.courseCode || '').trim();
-  const cType = getCourseTypeCategory(course);
-
-  if (cType === 'PEC' || /^\d{2}U[A-Z]{2}E\d{3}$/i.test(code)) {
-    return 'PEC';
+  const electiveCat = getElectiveCategoryFromCourse(course, false);
+  if (electiveCat === 'PEC' || electiveCat === 'OEC') {
+    return electiveCat;
   }
 
-  if (cType === 'OEC' || /^\d{2}U[A-Z]{2}O\d{3}$/i.test(code)) {
-    return 'OEC';
-  }
-
-  return cType;
+  return getCourseTypeCategory(course);
 }
 
 // Scheme-only helper to compute row values
@@ -121,15 +120,12 @@ function computeSchemeRowValues(course, kind, deptFallback) {
 }
 
 // Scheme-only helper to build elective group baskets
-function buildElectiveGroupsList(courses, type, deptFallback) {
+function buildElectiveGroupsList(courses, type, deptFallback, startOffset = 0) {
   if (!courses || courses.length === 0) return [];
 
   const groupsMap = new Map();
   courses.forEach((c) => {
-    const code = (c.code || c.courseCode || '').trim();
-    const groupKey = c.electiveGroup
-      ? String(c.electiveGroup).trim()
-      : (code.length > 1 ? code.slice(0, -1) : code);
+    const groupKey = getElectiveGroupKey(c);
     if (!groupsMap.has(groupKey)) {
       groupsMap.set(groupKey, []);
     }
@@ -144,14 +140,7 @@ function buildElectiveGroupsList(courses, type, deptFallback) {
     );
 
     const firstCourse = groupCourses[0];
-    let label = '';
-    if (firstCourse.electiveGroup) {
-      const egStr = String(firstCourse.electiveGroup).trim();
-      const m = egStr.match(/(?:Program|Open)?\s*Elective\s*(?:Course)?\s*[–-]?\s*([IVXLCDM\d]+)$/i);
-      label = m ? m[1] : egStr;
-    } else {
-      label = ROMAN_NUMERALS_LIST[idx] || String(idx + 1);
-    }
+    const { label } = extractElectiveGroupLabel(firstCourse, idx, startOffset);
 
     const title = type === 'PEC'
       ? `Program Elective Course – ${label}`
@@ -268,6 +257,7 @@ export function buildSchemePages({
   deptName,
   currentAy,
   deptFallback,
+  electiveOffsets = { PEC: 0, OEC: 0 },
 }) {
   const classified = (semCourses || []).map((c) => ({
     raw: c,
@@ -278,8 +268,18 @@ export function buildSchemePages({
   const oecCourses = classified.filter((item) => item.kind === 'OEC').map((item) => item.raw);
   const hasPEC = pecCourses.length > 0;
 
-  const pecGroups = buildElectiveGroupsList(pecCourses, 'PEC', deptFallback);
-  const oecGroups = buildElectiveGroupsList(oecCourses, 'OEC', deptFallback);
+  const pecGroups = buildElectiveGroupsList(
+    pecCourses,
+    'PEC',
+    deptFallback,
+    Number(electiveOffsets?.PEC) || 0
+  );
+  const oecGroups = buildElectiveGroupsList(
+    oecCourses,
+    'OEC',
+    deptFallback,
+    Number(electiveOffsets?.OEC) || 0
+  );
 
   // Main table buckets
   const bucket1 = classified
@@ -738,10 +738,37 @@ export default function MergedSyllabusBook({
   // Front-matter page count: 7 for 2026 Scheme (Cover, Cert, College, Dept, POs 1-11, WK1-9, SDG1-17), 6 for 2022 Scheme
   const frontMatterPages = is2026 ? 7 : 6;
   let currentSchemePageNum = frontMatterPages + 1;
+  const savedPriorOffsets = book?.priorElectiveOffsets || {};
+  const runningElectiveHighest = { PEC: 0, OEC: 0 };
+  const numericTargetSet = new Set(targetSems.map(Number));
+
   const allSemesterSchemePages = targetSems.map((semVal) => {
+    const sNum = Number(semVal);
     const semCourses = targetSems.length === 1
       ? courses
-      : courses.filter((c) => getCourseSem(c, book.schemeId) === Number(semVal));
+      : courses.filter((c) => getCourseSem(c, book.schemeId) === sNum);
+
+    const prevSem = sNum - 1;
+    let semStartOffsets = { PEC: 0, OEC: 0 };
+    if (sNum === 6 || sNum === 7) {
+      semStartOffsets = numericTargetSet.has(prevSem)
+        ? { ...runningElectiveHighest }
+        : {
+            PEC:
+              Number(
+                savedPriorOffsets[sNum]?.PEC ??
+                  savedPriorOffsets[String(sNum)]?.PEC ??
+                  runningElectiveHighest.PEC
+              ) || 0,
+            OEC:
+              Number(
+                savedPriorOffsets[sNum]?.OEC ??
+                  savedPriorOffsets[String(sNum)]?.OEC ??
+                  runningElectiveHighest.OEC
+              ) || 0,
+          };
+    }
+
     const pages = is2026
       ? buildScheme2026Pages({
           semesterVal: semVal,
@@ -749,6 +776,7 @@ export default function MergedSyllabusBook({
           deptName,
           currentAy,
           preContent,
+          electiveOffsets: semStartOffsets,
         }).pages
       : buildSchemePages({
           semesterVal: semVal,
@@ -756,7 +784,15 @@ export default function MergedSyllabusBook({
           deptName,
           currentAy,
           deptFallback: myDept?.code || book?.department?.toUpperCase() || 'CSE',
+          electiveOffsets: semStartOffsets,
         });
+
+    if (sNum >= 5 && sNum <= 7) {
+      const nextHighest = computeNextElectiveHighest(semCourses, semStartOffsets, is2026);
+      runningElectiveHighest.PEC = nextHighest.PEC;
+      runningElectiveHighest.OEC = nextHighest.OEC;
+    }
+
     const numberedPages = pages.map((p) => {
       const pNum = currentSchemePageNum++;
       return { ...p, pageNum: pNum, semVal };
@@ -1420,7 +1456,7 @@ export default function MergedSyllabusBook({
                           )}
 
                           {page.mainRows.map((row) => (
-                            <tr key={row.code || row.title}>
+                            <tr key={`${row.code || row.title}-${row.slNo}`}>
                               <td className="scheme-td scheme-td-center font-bold">{row.slNo}</td>
                               <td className="scheme-td scheme-td-center font-bold">{row.courseType}</td>
                               <td className="scheme-td scheme-td-center font-mono font-bold">{row.code}</td>
@@ -1457,7 +1493,7 @@ export default function MergedSyllabusBook({
                                 </tr>
                               )}
                               {sec.rows.map((row) => (
-                                <tr key={row.code || row.title}>
+                                <tr key={`${row.code || row.title}-${row.slNo}`}>
                                   <td className="scheme-td scheme-td-center font-bold">{row.slNo}</td>
                                   <td className="scheme-td scheme-td-center font-bold">{row.courseType}</td>
                                   <td className="scheme-td scheme-td-center font-mono font-bold">{row.code}</td>

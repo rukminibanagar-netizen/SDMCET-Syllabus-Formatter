@@ -474,6 +474,7 @@ export default function HODDashboard() {
       ? initialSavedRef.current.selectedCommonIds
       : []
   );
+  const [priorElectiveOffsets, setPriorElectiveOffsets] = useState(null);
 
   // Load submissions, current book, and faculty accounts
   const loadDepartmentData = async () => {
@@ -493,7 +494,7 @@ export default function HODDashboard() {
       const effectiveScheme = selectedScheme === 'all' ? (SCHEMES[0]?.id || '2022') : selectedScheme;
       const effectiveYear = selectedYear === 'all' ? 3 : selectedYear;
 
-      const [subsRes, bookRes, facReqRes, facAppRes, commonRes] = await Promise.all([
+      const [subsRes, bookRes, facReqRes, facAppRes, commonRes, offsetsRes] = await Promise.all([
         fetch(
           `${API_URL}/syllabus/hod/submissions?department=${myDept.id}&year=${selectedYear}&semester=${selectedSem}&schemeId=${selectedScheme}&category=${category}`,
           { headers: authHeader }
@@ -510,6 +511,12 @@ export default function HODDashboard() {
           ? Promise.resolve(null)
           : fetch(
             `${API_URL}/syllabus/hod/common-courses?category=${category}&department=${myDept.id}&year=${effectiveYear}&semester=${selectedSem}&schemeId=${effectiveScheme}`,
+            { headers: authHeader }
+          ),
+        isCommonDeptView
+          ? Promise.resolve(null)
+          : fetch(
+            `${API_URL}/syllabus/hod/elective-offsets?department=${myDept.id}&schemeId=${effectiveScheme}&category=${category}`,
             { headers: authHeader }
           ),
       ]);
@@ -585,6 +592,12 @@ export default function HODDashboard() {
       if (facAppRes.ok) {
         const facAppData = await facAppRes.json();
         setApprovedFaculty(Array.isArray(facAppData) ? facAppData : []);
+      }
+      if (offsetsRes && offsetsRes.ok) {
+        const offsetsData = await offsetsRes.json();
+        setPriorElectiveOffsets(offsetsData || null);
+      } else if (isCommonDeptView) {
+        setPriorElectiveOffsets(null);
       }
     } catch {
       setError('Failed to load department data.');
@@ -1253,6 +1266,7 @@ export default function HODDashboard() {
       semesters: isYearWise ? semsForYr : [Number(semToUse)],
       preContent: effectivePreContent,
       mergedSyllabusData: immediateMergedData,
+      priorElectiveOffsets: priorElectiveOffsets || currentBook?.priorElectiveOffsets || null,
     };
 
     if (immediateMergedData.length > 0) {
