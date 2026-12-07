@@ -16,7 +16,11 @@ const {
   doDepartmentsMatch,
   isTeachingDepartment,
 } = require('../utils/deptHelper');
-const { computePriorElectiveOffsets } = require('../utils/electiveHelper');
+const {
+  computePriorElectiveOffsets,
+  matchesBookOrSubScheme,
+  resolveCourseSemNumber,
+} = require('../utils/electiveHelper');
 
 const router = express.Router();
 
@@ -2283,22 +2287,94 @@ router.delete('/admin/books/:id', requireAuth, requireAdmin, async (req, res) =>
 // GENERAL / PUBLISHED VIEW
 // -------------------------------------------------------------
 
+function matchesPublishedBookSemester(book, targetSem) {
+  if (!targetSem) return true;
+  if (Number(book?.semester) === targetSem) return true;
+
+  const is2026 = isScheme2026Id(book?.schemeId || book?.scheme);
+  const courses = Array.isArray(book?.mergedSyllabusData) ? book.mergedSyllabusData : [];
+  const hasExplicitCourseSem = courses.some(
+    (c) => Number(c?.semester || c?.syllabusData?.semester) > 0
+  );
+
+  if (courses.length > 0) {
+    if (courses.some((c) => resolveCourseSemNumber(c, is2026) === targetSem)) {
+      return true;
+    }
+    if (hasExplicitCourseSem) return false;
+  }
+
+  const semArr = Array.isArray(book?.semesters)
+    ? book.semesters.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+    : [];
+  if (semArr.length > 0) {
+    return semArr.includes(targetSem);
+  }
+
+  return Number(book?.semester) === 0 && Number(book?.year) === Math.ceil(targetSem / 2);
+}
+
 // GET /api/syllabus/published - View approved published book for any user
 router.get('/published', requireAuth, async (req, res) => {
   try {
-    const { department, semester, schemeId } = req.query;
-    const filter = { status: 'approved_by_admin' };
-    if (department) filter.department = department;
-    if (semester) filter.semester = Number(semester);
-    if (schemeId) filter.schemeId = schemeId;
+    const { department, semester, schemeId, category } = req.query;
+    const rawDept = String(department || '').trim();
+    const resolvedCat =
+      category === 'pg' ||
+      rawDept.toLowerCase().startsWith('pg-') ||
+      /^m\.?\s*tech|^mba$/i.test(rawDept)
+        ? 'pg'
+        : category === 'ug' || rawDept
+          ? 'ug'
+          : '';
 
-    const book = await DepartmentBook.findOne(filter);
+    const filter = { status: 'approved_by_admin' };
+    if (rawDept) {
+      const deptFilter = buildDepartmentFilter(rawDept);
+      if (deptFilter) Object.assign(filter, deptFilter);
+    }
+
+    const candidates = await DepartmentBook.find(filter).sort({
+      approvedByAdminAt: -1,
+      updatedAt: -1,
+    });
+
+    const targetSem = semester ? Number(semester) : 0;
+    const matchingBooks = candidates.filter((b) => {
+      const bookIsPg =
+        b.category === 'pg' ||
+        String(b.department || '').toLowerCase().startsWith('pg-');
+      if (resolvedCat === 'pg' && !bookIsPg) return false;
+      if (resolvedCat === 'ug' && bookIsPg) return false;
+      if (schemeId && !matchesBookOrSubScheme(b, schemeId)) return false;
+      return matchesPublishedBookSemester(b, targetSem);
+    });
+
+    const getBookTimestamp = (doc) => {
+      const ts = new Date(doc?.approvedByAdminAt || doc?.updatedAt || 0).getTime();
+      return Number.isFinite(ts) ? ts : 0;
+    };
+    const topTime = getBookTimestamp(matchingBooks[0]);
+    const book =
+      (targetSem &&
+        matchingBooks.find(
+          (b) =>
+            Number(b.semester) === targetSem &&
+            getBookTimestamp(b) >= topTime
+        )) ||
+      matchingBooks[0] ||
+      null;
+
     if (!book) return res.json(null);
     const enrichedBook = await withPriorElectiveOffsets(book, {
-      department,
-      schemeId,
+      department: book.department || rawDept,
+      schemeId: book.schemeId || schemeId,
+      category: book.category || resolvedCat,
       publishedOnly: true,
     });
+    if (enrichedBook && !enrichedBook.schemeId && schemeId) {
+      enrichedBook.schemeId = schemeId;
+    }
     res.json(enrichedBook);
   } catch (err) {
     res.status(500).json({ message: 'Error fetching published syllabus.' });

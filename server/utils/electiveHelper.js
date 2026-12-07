@@ -235,4 +235,6 @@ module.exports = {
   getElectiveCategoryFromCourse,
   computeNextElectiveHighest,
   computePriorElectiveOffsets,
+  matchesBookOrSubScheme,
+  resolveCourseSemNumber,
 };

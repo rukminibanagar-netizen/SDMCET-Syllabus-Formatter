@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../api';
 import { UG_DEPARTMENTS, PG_DEPARTMENTS } from '../data/departments';
-import { SCHEMES } from '../data/schemes';
+import { SCHEMES, SEMESTER_COUNT } from '../data/schemes';
 import MergedSyllabusBook from '../components/MergedSyllabusBook';
 import { BookOpen, AlertCircle, Filter, RefreshCw, CheckCircle2 } from 'lucide-react';
 
@@ -20,14 +20,21 @@ export default function PublishedBooks() {
   const [error, setError] = useState('');
 
   const departments = category === 'pg' ? PG_DEPARTMENTS : UG_DEPARTMENTS;
+  const maxSemester = SEMESTER_COUNT[category] || 8;
   const currentDept = departments.find((d) => d.id === selectedDeptId) || departments[0];
 
   const fetchPublishedBook = async () => {
     setLoading(true);
     setError('');
     try {
+      const params = new URLSearchParams({
+        category,
+        department: selectedDeptId,
+        semester: String(selectedSem),
+        schemeId: selectedScheme,
+      });
       const res = await fetch(
-        `${API_URL}/syllabus/published?department=${selectedDeptId}&semester=${selectedSem}&schemeId=${selectedScheme}`,
+        `${API_URL}/syllabus/published?${params.toString()}`,
         {
           headers: {
             Authorization: `Bearer ${token}`,
@@ -100,6 +107,9 @@ export default function PublishedBooks() {
                 onClick={() => {
                   setCategory('pg');
                   setSelectedDeptId(PG_DEPARTMENTS[0].id);
+                  if (selectedSem > SEMESTER_COUNT.pg) {
+                    setSelectedSem(1);
+                  }
                 }}
                 className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${
                   category === 'pg' ? 'bg-white text-orange-600 shadow-xs' : 'text-slate-600'
@@ -134,7 +144,7 @@ export default function PublishedBooks() {
               onChange={(e) => setSelectedSem(Number(e.target.value))}
               className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
             >
-              {[1, 2, 3, 4, 5, 6, 7, 8].map((s) => (
+              {Array.from({ length: maxSemester }, (_, idx) => idx + 1).map((s) => (
                 <option key={s} value={s}>
                   Semester {s}
                 </option>
