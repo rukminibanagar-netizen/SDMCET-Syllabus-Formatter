@@ -25,7 +25,7 @@ const CAPABILITIES = [
   {
     Icon: Layers,
     title: 'Multi-Scheme Curriculum Architecture',
-    text: 'Standardized curriculum templates configured for Autonomous Scheme 2022, 2026, and upcoming academic frameworks across all 8 UG engineering branches and 6 PG programmes.',
+    text: 'Standardized curriculum templates configured for Autonomous Scheme 2022, 2026, and upcoming academic frameworks across all 12 UG academic departments and 6 PG programmes.',
   },
   {
     Icon: Scale,

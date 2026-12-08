@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 // Where each kind of person should land after signing in
 export function homeFor(user) {
   if (user.role === 'admin') return '/admin';
+  if (user.role === 'hod') return '/hod';
   return user.termsAccepted ? '/home' : '/terms';
 }
 
@@ -34,7 +35,9 @@ export function RequireAuth({ children, role, termsPending = false }) {
 
   if (loading) return <Checking />;
   if (!user) return <Navigate to="/login" replace />;
-  if (role && user.role !== role) return <Navigate to={homeFor(user)} replace />;
+  if (role && user.role !== role) {
+    return <Navigate to={homeFor(user)} replace />;
+  }
 
   if (termsPending) {
     if (user.termsAccepted) return <Navigate to={homeFor(user)} replace />;
