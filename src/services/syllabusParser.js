@@ -130,47 +130,6 @@ export function createBlankSyllabus({ department = '', semester = '', scheme = '
 const SECTION_START =
   /^(course\s+learning\s+objectives|clos?\b|course\s+outcomes|cos?\b|pre-?requisites?|contents?\b|unit\b|reference|text\s*books?|assessment|evaluation)/i;
 
-const TAB_OR_PIPE_CO_MAPPING_RE =
-  /^(.*?)(?:[ \t]+|\s*\|\s*)(\d+(?:,[ ]*\d+)*|[-–—]{1,2})\s*(?:\t+|\s*\|\s*)(\d+(?:[ ,]+\d+)*|[-–—]{1,2})\s*(?:\t+|\s*\|\s*)(\d+(?:[ ,]+\d+)*|[-–—]{1,2})\s*$/;
-const STRICT_DELIM_CO_MAPPING_RE =
-  /^(.*?)(?:\t|\s*\|\s*)(\d+(?:[ ,]+\d+)*|[-–—]{1,2}|)[ \t]*(?:\t|\s*\|\s*)(\d+(?:[ ,]+\d+)*|[-–—]{1,2}|)[ \t]*(?:\t|\s*\|\s*)(\d+(?:[ ,]+\d+)*|[-–—]{1,2}|)[ \t]*$/;
-const SPACE_SEPARATED_CO_MAPPING_RE =
-  /^(.*?)\s+(\d+(?:,[ \t]*\d+)*|[-–—]{1,2})\s+(\d+(?:,[ \t]*\d+)*|[-–—]{1,2})\s+(\d+(?:,[ \t]*\d+)*|[-–—]{1,2})\s*$/;
-
-function normalizeMappingCell(rawCell) {
-  const trimmed = String(rawCell || '').trim();
-  if (/^[-–—]{1,2}$/.test(trimmed)) return '-';
-  return trimmed;
-}
-
-export function splitTrailingCoMapping(rawText) {
-  const text = String(rawText || '').trim();
-  if (!text) return null;
-
-  let m = text.match(TAB_OR_PIPE_CO_MAPPING_RE);
-  if (!m) {
-    const strictMatch = text.match(STRICT_DELIM_CO_MAPPING_RE);
-    if (
-      strictMatch &&
-      strictMatch[1].trim() &&
-      [strictMatch[2], strictMatch[3], strictMatch[4]].some((c) => String(c || '').trim().length > 0)
-    ) {
-      m = strictMatch;
-    }
-  }
-  if (!m) {
-    m = text.match(SPACE_SEPARATED_CO_MAPPING_RE);
-  }
-  if (!m) return null;
-
-  return {
-    text: m[1].trim(),
-    substantial: normalizeMappingCell(m[2]),
-    moderate: normalizeMappingCell(m[3]),
-    slight: normalizeMappingCell(m[4]),
-  };
-}
-
 // Parse unstructured text pasted by faculty into the editor's fields.
 // `base` is the blank syllabus (keeps department / semester / scheme).
 export function parseRawSyllabusText(rawText, base) {
@@ -242,12 +201,12 @@ export function parseRawSyllabusText(rawText, base) {
       let sli = '';
 
       // Check if text ends with 3 mapping column tokens (e.g. "1,2 6 -" or "- 11 -" or "8 12 7")
-      const mapMatch = splitTrailingCoMapping(fullText);
+      const mapMatch = fullText.match(/^(.*?)\s+((?:[0-9, ]+)|-)\s+((?:[0-9, ]+)|-)\s+((?:[0-9, ]+)|-)\s*$/);
       if (mapMatch) {
-        fullText = mapMatch.text;
-        sub = mapMatch.substantial;
-        mod = mapMatch.moderate;
-        sli = mapMatch.slight;
+        fullText = mapMatch[1].trim();
+        sub = mapMatch[2].trim();
+        mod = mapMatch[3].trim();
+        sli = mapMatch[4].trim();
       }
 
       cos.push({

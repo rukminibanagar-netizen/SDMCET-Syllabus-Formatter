@@ -157,6 +157,7 @@ export default function Login() {
               className="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:bg-slate-800"
             >
               <option value="faculty" className="text-slate-900">Faculty</option>
+              <option value="hod" className="text-slate-900">Head of Department (HOD)</option>
               <option value="admin" className="text-slate-900">Administrator</option>
             </select>
           </div>

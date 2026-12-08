@@ -1,0 +1,3549 @@
+[
+  {
+    "code": "22UCSC500",
+    "title": "Software Engineering and Project Management",
+    "courseCode": "22UCSC500",
+    "courseTitle": "Software Engineering and Project Management",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "- Basics of computer systems and its uses - Programming language (any)",
+    "clos": [
+      "This is a 3 credit; 39 contact hours course at undergraduate level, focusing on the process of software system development that enables students to develop high quality robust software system using engineering tools and techniques."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Explain the properties of various critical systems and associated quality parameters.",
+        "substantial": "-",
+        "moderate": "1",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Explain the key practices of software development process models.",
+        "substantial": "-",
+        "moderate": "1",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Identify various system requirements and prepare Software Requirements Reports (SRS).",
+        "substantial": "1,2,3,13,14",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Prepare Design models, system architecture, components and processes with quality and standards.",
+        "substantial": "1,2,3,5,12,13,14,15",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Develop software system using engineering techniques, industry relevant tools and programming features/techniques.",
+        "substantial": "1,2,3,8,9,13,14,15",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-6",
+        "text": "Verify and validate the given system using standard tools and techniques.",
+        "substantial": "5,12,15",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-7",
+        "text": "Prepare the project plan and Manage project using standard tools, procedures and techniques.",
+        "substantial": "5,8,9,10,11,12",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "2.6",
+      "2": "3.0",
+      "3": "3.0",
+      "4": "-",
+      "5": "3.0",
+      "6": "-",
+      "7": "-",
+      "8": "3.0",
+      "9": "3.0",
+      "10": "3.0",
+      "11": "3.0",
+      "12": "3.0",
+      "13": "3.0",
+      "14": "3.0",
+      "15": "3.0",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Overview, Critical Systems, Software Processes\nOverview",
+        "content": "Introduction to software engineering, Professional and ethical responsibility. Socio-Technical systems: Emergent system properties; Systems engineering; Organizations, people and computer systems; Legacy systems.\nCritical Systems, Software Processes: Critical Systems: A simple safety critical system; System dependability; Availability and reliability. Software Processes: Models, Process iteration, Process activities; The Rational Unified Process; Computer Aided Software Engineering.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Requirement Engineering\nSoftware Requirements",
+        "content": "Functional and Non-functional requirements; User requirements; System requirements; Interface specification; The software requirements document. Requirements Engineering Processes: Feasibility studies; Requirements elicitation and analysis; Requirements validation; Requirements management.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - III",
+        "title": "System models, Software Design and Development, Rapid Software Development\nSystem models",
+        "content": "System Models: Context models; Behavioral models; Data models; Object models; Structured methods.\nSoftware Design and Development: Architectural Design: Architectural design decisions; System organization; Modular decomposition styles; Control styles. Object-Oriented design- UML diagrams. UI Design Issues. Design Patterns: MVC, Broker, Microkernel, Master & Slave, Whole & Part.\nRapid Software Development: Agile practices and associated industry relevant tools; Extreme programming; Rapid application development. Software Evolution: Program evolution dynamics; Software maintenance; Evolution processes; Legacy system evolution.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Verification and Validation\nVerification and Validation",
+        "content": "Verification and Validation: Planning; Software inspections; Automated static analysis; Verification and formal methods. Software testing: System testing; Component testing; Test case design; Test automation. Testing Techniques: Equivalence Partitioning, Boundary Value Analysis, Cause Effect Graphing, Test Generation from Predicates, Statement testing, Branch Testing, Condition Testing, Path Testing, Procedural Call Testing, Scaffolding, Model Based Testing, Data Flow Testing.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Software Quality & Project Management\nVarious Software quality parameters and associated standards and procedures, Project Management activities; Project planning; Project scheduling; Risk management. Configuration Management, Managing People",
+        "content": "Selecting staff; Motivating people; Managing people; The People Capability Maturity Model. Software Cost Estimation: Productivity; Estimation techniques, Project duration and staffing.",
+        "hours": 7
+      }
+    ],
+    "references": [
+      "Ian Somerville, \"Software Engineering\", 10/E, Person Education, 2016.",
+      "Roger Pressman, \"Software Engineering, Practitioners approach\", 7/E, McGraw-Hill, 2010.",
+      "Pankaj Jalote, \"An Integrated Approach to Software Engineering\", 2nd Edition, Narosa Publishing House.",
+      "Rajib Mall, \"Fundamentals of Software Engineering\", 5th Edition, PHI-2022.",
+      "Frank Buschmann, RegineMeunier, Hans Rohnert, Peter Sommerlad & Michael Stal, \"Pattern-Oriented Software Architecture, A System of Patterns\", Volume 1, John Wiley and Sons, 2006."
+    ],
+    "ctaIntro": "Following are the list of assignments to be used for CTA assessment. However, course teachers, with written permission from DUGC may design higher level assignments.",
+    "ctaList": [
+      "Use of Software tool to explore UML design models.",
+      "Implementation of Design patterns in any suitable language using language primitives. Ex: MVC",
+      "Design and Development of Reusable Objects.",
+      "Model Based Testing: Writing TEST Scripts for the given model.",
+      "Use of TESTING TOOLS: Assertions in C language, Junit, selenium etc.",
+      "Use of Project Management Tools: GitHub / Jira etc..."
+    ],
+    "ctaNotes": "Students are expected to do the work in a group of two. They are expected to maintain all their documents in GitHub repository and prepare report in the standard format suggested by the course teacher.\n\nProblem scenario/ requirements, design, coding standard/style, robustness of the code ensured through test cases/scripts, proper UI design and report preparation are the basic parameters to be used to evaluate the performance of each student.",
+    "ctaAssignments": "Following are the list of assignments to be used for CTA assessment. However, course teachers, with written permission from DUGC may design higher level assignments.\n\n1) Use of Software tool to explore UML design models.\n2) Implementation of Design patterns in any suitable language using language primitives. Ex: MVC\n3) Design and Development of Reusable Objects.\n4) Model Based Testing: Writing TEST Scripts for the given model.\n5) Use of TESTING TOOLS: Assertions in C language, Junit, selenium etc.\n6) Use of Project Management Tools: GitHub / Jira etc...\n\nStudents are expected to do the work in a group of two. They are expected to maintain all their documents in GitHub repository and prepare report in the standard format suggested by the course teacher.\n\nProblem scenario/ requirements, design, coding standard/style, robustness of the code ensured through test cases/scripts, proper UI design and report preparation are the basic parameters to be used to evaluate the performance of each student.",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSC501",
+    "title": "Database Management Systems",
+    "courseCode": "22UCSC501",
+    "courseTitle": "Database Management Systems",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(4-0-0) 4",
+    "credits": 4,
+    "contactHours": 52,
+    "prerequisites": "- Programming languages - Set Theory - File Systems - Abstract application development process.",
+    "clos": [
+      "Data models and relational theories",
+      "Database design, programming using SQL/PL-SQL, database architecture and transaction concepts."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Compare the traditional file system and Data Base approach.",
+        "substantial": "-",
+        "moderate": "1,2,13",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Prepare an ER model for the given business scenario.",
+        "substantial": "1,2,3,13,14",
+        "moderate": "15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Design the database in the appropriate normal form.",
+        "substantial": "1,2,3,13,14",
+        "moderate": "15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Write the relational algebraic queries to retrieve the required information.",
+        "substantial": "1,2,3,13,14",
+        "moderate": "15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Write the SQL statements to create schema and retrieve the required information.",
+        "substantial": "1,2,3,13,14",
+        "moderate": "15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-6",
+        "text": "Write the PL/SQL queries to retrieve the required information.",
+        "substantial": "1,2,3,13,14",
+        "moderate": "15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-7",
+        "text": "Write the stored procedures/ functions to perform the required operation on the database.",
+        "substantial": "1,2,3,13,14",
+        "moderate": "15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-8",
+        "text": "Write TRIGGERS to perform the required operation on the database.",
+        "substantial": "1,2,3,13,14",
+        "moderate": "15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-9",
+        "text": "Explain the ACID properties and illustrate how the associated strategies ensures the valid state of the database.",
+        "substantial": "-",
+        "moderate": "1,2,13",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "2.8",
+      "2": "2.8",
+      "3": "3.0",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "2.8",
+      "14": "3.0",
+      "15": "2.0",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Introduction, Entity-Relationship Model\nIntroduction",
+        "content": "Introduction; An example; Characteristics of Database approach; Actors on the screen; Workers behind the scene; Advantages of using DBMS approach; A brief history of database applications; when not to use a DBMS. Data models, schemas and instances; Three-schema architecture and data independence; Database languages and interfaces; The database system environment; Centralized and client-server architectures;\nEntity-Relationship Model: Using High-Level Conceptual Data Models for Database Design; An Example Database Application; Entity Types, Entity Sets, Attributes and Keys; Relationship types, Relationship Sets, Roles and Structural Constraints; Weak Entity Types; Refining the ER Design; ER Diagrams, Naming Conventions and Design Issues; Relationship types of degree higher than two.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Relational Model and Relational Algebra\nRelational Model Concepts; Relational Model Constraints and Relational Database Schemas; Update Operations, Transactions and dealing with constraint violations; Unary Relational Operations",
+        "content": "SELECT and PROJECT; Relational Algebra Operations from Set Theory; Binary Relational Operations: JOIN and DIVISION; Examples of Queries in Relational Algebra; Relational Database Design ER-to-Relational Mapping.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - III",
+        "title": "",
+        "content": "SQL\nData Definition and Data Types; DDL statements like creation and specification of table, DCL statements for Schema change, alter, delete etc; DML statements like Insert, Delete and Update statements in SQL etc and more complex statements for Basic Queries Nested sub queries, Correlated sub queries. PL/SQL; Specifying constraints as Assertion and Trigger; Views (Virtual Tables) in SQL; Additional features of SQL; Database programming issues and techniques; Embedded SQL, Dynamic SQL; Database stored procedures and SQL.",
+        "hours": 12
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Database Design - 1\nInformal Design Guidelines for Relation Schemas; Functional Dependencies; Inference rule, Equivalence of sets, Minimal set cover. Normal Forms Based on Primary Keys; General Definitions of Second and Third Normal Forms; Boyce-Codd Normal Form.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Database Design - 2, Transaction Management\nDatabase Design - 2",
+        "content": "Properties of Relational Decompositions; Dependency preservation, Lossless (non-additive) join properties, Problem with null values and dangling tuples.\nTransaction Management: The ACID Properties; Transactions and Schedules; Concurrent Execution of Transactions; Lock- Based Concurrency Control; Performance of locking; Transaction support in SQL; Introduction to crash recovery; 2PL, Serializability and Recoverability; Lock Management; Introduction to ARIES; The log; Other recovery-related structures; The write-ahead log protocol; Check pointing.",
+        "hours": 10
+      }
+    ],
+    "references": [
+      "Elmasri & Navathe, \"Fundamentals of Database Systems\", 6/E, Addison-Wesley, 2012.",
+      "Raghu Ramakrishnan & Johannes Gehrke, \"Database Management Systems\", 3/E, McGraw-Hill, 2003.",
+      "Silberschatz, Korth and Sudharshan, \"Data base System Concepts\", 6/E, McGraw Hill, 2010.",
+      "C.J. Date, A. Kannan & S. Swamynatham, \"An Introduction to Database Systems\", 8/E, Pearson Education, 2006."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSC502",
+    "title": "Computer Networks",
+    "courseCode": "22UCSC502",
+    "courseTitle": "Computer Networks",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(4-0-0) 4",
+    "credits": 4,
+    "contactHours": 52,
+    "prerequisites": "Operating Systems",
+    "clos": [
+      "Evolution of network and Internet",
+      "Protocols, applications pertaining to network and internet communication.",
+      "Layered architecture, various network services and switching networks.",
+      "Protocol design, implementation and performance issues.",
+      "Various network management issues and possible remedies.",
+      "Virtual networks for security issues in Internet Protocol (IP)."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Explain the evolution and core operating principles of computer network in terms of architecture, functions, switching techniques and protocols.",
+        "substantial": "-",
+        "moderate": "1",
+        "slight": "2"
+      },
+      {
+        "id": "CO-2",
+        "text": "Analyze the communication channels for errors and explain the fundamental concepts of analog and digital communication and principles of switching techniques and their applications.",
+        "substantial": "-",
+        "moderate": "1",
+        "slight": "2,13"
+      },
+      {
+        "id": "CO-3",
+        "text": "Explain the working principles of peer to peer and logical link control protocols and MAC protocols in building networked space.",
+        "substantial": "-",
+        "moderate": "1",
+        "slight": "2,13"
+      },
+      {
+        "id": "CO-4",
+        "text": "Analyze and implement the protocols and algorithms of packet-switching networks.",
+        "substantial": "1",
+        "moderate": "2",
+        "slight": "3,13"
+      },
+      {
+        "id": "CO-5",
+        "text": "Explain the working of TCP/IP layered model of communication and analyze the traffic management and security.",
+        "substantial": "1",
+        "moderate": "1,2",
+        "slight": "3,13"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "2.3",
+      "2": "1.4",
+      "3": "1.0",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "1.0",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Communication Networks, Services, applications and layered architectures, Overview of TCP/IP Architecture\nCommunication Networks, Services, applications and layered architectures",
+        "content": "Evolution of Network Architecture and Services: Telegraph Networks and Message Switching, Telephone Networks and Circuit Switching, and the Internet, Computer Networks and Packet Switching, examples of Protocols, Services, and Layering: HTTP, DNS, and SMTP, TCP and UDP Transport Layer Services; The OSI Reference Model: The seven layers, Unified View of Layers, Protocols, and Services.\nOverview of TCP/IP Architecture: TCP/IP Architecture, TCP/IP Protocol: How the layers work together, Protocol Overview; Application Layer Protocols and TCP/IP Utilities.",
+        "hours": 12
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Digital Transmission Fundamentals, Switching Networks\nDigital Transmission Fundamentals",
+        "content": "Digital Representation of Information: Block-Oriented Information, Stream Information; Why Digital Communications? Comparison of Analog and Digital Transmission, Basic properties of Digital Transmission Systems; Digital Representation of Analog Signals: Bandwidth of Analog Signals, Line Coding, Error Detection and Correction: Error Detection, Two-Dimensional Parity Checks, Internet Checksum, Polynomial Codes.\nSwitching Networks: Multiplexing: Frequency Division Multiplexing, Time Division Multiplexing, Wavelength - Division Multiplexing.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Peer-to-Peer Protocols and Data Link Layer, Medium Access Control Protocols and Local Area Networks\nPeer-to-Peer Protocols and Data Link Layer",
+        "content": "Peer-to-Peer Protocols: Peer –to-Peer Protocols and Service Models; ARQ Protocols and Reliable Data Transfer Service: Stop-and-Wait ARQ, Go-Back-N ARQ, Selective Repeat ARQ; Other Peer-to-Peer Protocols; Data Link Controls: Framing; Point to Point Protocol; HDLC Data link Control.\nMedium Access Control Protocols and Local Area Networks: The Medium Access Control Protocols: Multiple Access Communications; Random Access: ALOHA, Slotted ALOHA, CSMA, CSMA-CD; Scheduling Approaches to Medium Access Control: Reservation Systems, Polling, Token-Passing Rings.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Packet-Switching Networks, TCP / IP\nPacket-Switching Networks",
+        "content": "Network services and internal network operations, Packet network topology, Datagrams and virtual circuits, Routing in packet networks, Shortest-path routing, ATM networks, Applications of ATM. Traffic management using Fair queueing, RED, Leaky Bucket algorithm.\nTCP / IP: TCP / IP architecture, The Internet protocol, IP addressing, subnet addressing, CIDR, IPv6, User datagram protocol, Transmission control protocol. Multicast routing.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Internet Routing Protocols, Virtual Private Networks, Security\nInternet Routing Protocols",
+        "content": "RIP, OSPF, BGP, DHCP, NAT, Mobile IP. Virtual Private Networks. Overview of Security and cryptographic algorithms.",
+        "hours": 10
+      }
+    ],
+    "references": [
+      "Alberto Leon – Garcia & Indra Widjaja, \"Communication networks – Fundamental Concepts and Key Architecture\", 2/E, Tata McGraw Hill, 2005.",
+      "Nader F.Mir, \"Computer and Communication Networks\", 2/E, Pearson Education, 2009.",
+      "Behrouz A Forouzon, \"Data Communications and Networking\", 10/E, Tata McGraw Hill, 2006.",
+      "William Stallings, \"Data and Computer Communication\", 8/E, Pearson Education, 2013."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSC600",
+    "title": "Object Oriented Modeling and Design Patterns",
+    "courseCode": "22UCSC600",
+    "courseTitle": "Object Oriented Modeling and Design Patterns",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(4-0-0) 4",
+    "credits": 4,
+    "contactHours": 52,
+    "prerequisites": "Object Oriented Programming Language (any), Software Engineering",
+    "clos": [
+      "This is a 4 credit, 52 contact hours course at undergraduate level focusing on the process of object-oriented system modeling, design, patterns and tools used in the industry to enable them to construct software system using various standards and techniques."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Apply fundamental Object Oriented concepts in solving problems.",
+        "substantial": "1,2,3,13",
+        "moderate": "14,15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Analyze problem scenario and identify classes/ Objects, their properties and associations.",
+        "substantial": "1,2,3,13",
+        "moderate": "14,15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Analyze problem scenario and model the system using UML diagrams.",
+        "substantial": "1,2,3,13",
+        "moderate": "14,15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Evaluate the quality of Object Oriented system in-terms of cohesion, coupling, sufficiency, completeness and primitiveness.",
+        "substantial": "1,2,3,13",
+        "moderate": "14,15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Implement Object Oriented model in any Object Oriented language.",
+        "substantial": "1,2,3,13",
+        "moderate": "14,15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-6",
+        "text": "Identify and apply the appropriate patterns in solving problems.",
+        "substantial": "-",
+        "moderate": "1,2,3,13,14,15",
+        "slight": "-"
+      },
+      {
+        "id": "CO-7",
+        "text": "Propose the appropriate strategies to incorporate standard quality parameters in the design of a system.",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "2.8",
+      "2": "2.8",
+      "3": "2.8",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "2.8",
+      "14": "2.0",
+      "15": "2.0",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Review of OO Concepts & Basic Class Modeling\nReview",
+        "content": "Object Oriented Concepts and principles.\nBasic class modeling: Object Orientation, developments themes; Modeling as Design Technique: abstraction; Class Modeling, Object and class concepts, Link and associations, Generalization and inheritance; Navigation of class models.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Advanced Class & State Modeling, Interaction Modeling\nAdvanced class modeling and state modeling",
+        "content": "Association ends; N-ary associations; Aggregation; Abstract classes; Multiple inheritance; Metadata; Reification; Constraints; Derived data; Packages; State Modeling: Events, States, Transitions and Conditions; State diagrams; State diagram behavior;\nAdvanced state modeling, interaction modeling: Nested state diagrams; nested states; signal generalization; concurrency; a sample state model; relation of class and state models; use case models; sequence models; activity models. Use case relationships; procedural sequence models; special constructs for activity models.\nEvaluation: OO system quality in terms of Cohesion, coupling, sufficiency, completeness and primitiveness.\nImplementation: Implementation of OO design in appropriate language.",
+        "hours": 12
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Patterns - Part 1\nIntroduction; layers, pipes and filters, blackboard. Distributed systems",
+        "content": "broker; interactive systems: MVC, presentation-abstraction-control. Adaptable systems: microkernel; reflection.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Patterns - Part 2\nStructural",
+        "content": "whole – part/ Composite; organization of work: master - slave; Adapter, Bridge, Façade, Flyweight, Access control: proxy.\nOthers: Command Processor, View Handler, Forward Receiver, Client-Dispatcher-Server and publish Subscriber. Chain of Responsibility, State, Visitors, Template Methods.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Quality\nFunctionality and architecture; architecture and quality attributes; system quality attributes; Quality attribute scenarios in practice; Other system quality attributes; Business qualities; Architecture qualities. Achieving Quality",
+        "content": "Introducing tactics; Availability tactics; Modifiability tactics; Performance tactics; Security tactics; Testability tactics; Usability tactics; Relationship of tactics to architectural patterns; Styles.",
+        "hours": 10
+      }
+    ],
+    "references": [
+      "Michael Blaha & James Rumbaugh, \"Object-Oriented Modeling and Design with UML\", 2/E, Pearson Education, 2007.",
+      "Frank Buschmann, RegineMeunier, Hans Rohnert, Peter Sommerlad & Michael Stal, \"Pattern-Oriented Software Architecture, A System of Patterns\", Volume 1, John Wiley and Sons, 2006.",
+      "Rajib Mall, \"Fundamentals of Software Engineering\", 5th Edition, PHI, 2018.",
+      "Erich Gamma, Richard Helm, Ralph Johnson, John Vlissides, \"Design Patterns\", Pearson Education, 2001.",
+      "Len Bass, Paul Clements & Rick Kazman, \"Software Architecture in Practice\", 2/E, Pearson Education, 2003.",
+      "Grady Booch et al, \"Object-Oriented Analysis and Design with Applications\", 3/E, Pearson Education, 2007.",
+      "Ali Bahrami, \"Object oriented systems development\", McGraw-Hill, 1999.",
+      "Mary Shaw and David Garlan, \"Software Architecture Perspectives on an Emerging Discipline\", Prentice-Hall of India, 2007."
+    ],
+    "ctaIntro": "Following are the list of assignments to be used for CTA assessment. However, course teachers, with written permission from DUGC may design higher level assignments.",
+    "ctaList": [
+      "Use of Software tool to explore UML design models.",
+      "Implementation of Design patterns in any suitable language using language primitives. Ex: MVC",
+      "Design and Development of Reusable Objects.",
+      "Model Based Testing: Writing TEST Scripts for the given model."
+    ],
+    "ctaNotes": "Students are expected to do the work in a group of two. They are expected to maintain all their documents in GitHub repository and prepare report in the standard format suggested by the course teacher.\n\nProblem scenario/ requirements, design, coding standard/style, robustness of the code ensured through test cases/scripts, proper UI design and report preparation are the basic parameters to be used to evaluate the performance of each student.",
+    "ctaAssignments": "Following are the list of assignments to be used for CTA assessment. However, course teachers, with written permission from DUGC may design higher level assignments.\n\n1) Use of Software tool to explore UML design models.\n2) Implementation of Design patterns in any suitable language using language primitives. Ex: MVC\n3) Design and Development of Reusable Objects.\n4) Model Based Testing: Writing TEST Scripts for the given model.\n\nStudents are expected to do the work in a group of two. They are expected to maintain all their documents in GitHub repository and prepare report in the standard format suggested by the course teacher.\n\nProblem scenario/ requirements, design, coding standard/style, robustness of the code ensured through test cases/scripts, proper UI design and report preparation are the basic parameters to be used to evaluate the performance of each student.",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSC601",
+    "title": "Automata Theory and Compiler Design",
+    "courseCode": "22UCSC601",
+    "courseTitle": "Automata Theory and Compiler Design",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(4-0-0) 4",
+    "credits": 4,
+    "contactHours": 52,
+    "prerequisites": "Programming Language (any).",
+    "clos": [
+      "This is a 4-credit course at undergraduate level enabling the students to understand structure of a compiler, representation of patterns and syntax using lexical rules and grammars respectively, employ finite state machines to solve problems in computing.",
+      "Understand working of parsers, translation schemes, code optimization and code generation."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Construct a finite automaton for a given pattern and explain its working principles.",
+        "substantial": "-",
+        "moderate": "1,2,3,13",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Write regular expressions for given patterns and explain different techniques and principles used.",
+        "substantial": "-",
+        "moderate": "1,2,3,13",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Explain the basic structure and working principles of phases of compiler.",
+        "substantial": "-",
+        "moderate": "13",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Write grammar for a given language specification and Design a parser based on the appropriate parsing technique and validate the design.",
+        "substantial": "13",
+        "moderate": "1,2,3,14",
+        "slight": "15"
+      },
+      {
+        "id": "CO-5",
+        "text": "Generate an optimized intermediate code.",
+        "substantial": "-",
+        "moderate": "1,2,3,13",
+        "slight": "15"
+      },
+      {
+        "id": "CO-6",
+        "text": "Explain the working principles of various run time environments like stack allocation, heap management and garbage collection technique used in compiler.",
+        "substantial": "-",
+        "moderate": "1,2,3,13",
+        "slight": "15"
+      },
+      {
+        "id": "CO-7",
+        "text": "Generate optimized code for the given intermediate code.",
+        "substantial": "-",
+        "moderate": "1,2,3,13",
+        "slight": "15"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "2.0",
+      "2": "2.0",
+      "3": "2.0",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "2.1",
+      "14": "2.0",
+      "15": "1.0",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Introduction to Finite Automata, Regular Expressions and Languages\nIntroduction to Finite Automata",
+        "content": "The central concepts of Automata theory – Alphabet, Strings & Languages. Finite Automata: Deterministic Finite Automata (DFA), Non-Deterministic Finite Automata (NFA), Equivalence of NFA and DFA, FA with Epsilon (є) transitions, Equivalence and Minimization of Automata.\nRegular Expressions and languages: Regular Expressions, Applications of Finite Automata and Regular Expressions.",
+        "hours": 11
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Context-Free Grammars (CFG) and Languages (CFL), Pushdown Automata (PDA)\nContext-Free Grammars (CFG) and Languages (CFL)",
+        "content": "Context-Free Grammars, Parse Trees, Applications of Context-Free Grammars, Ambiguity in Grammars and Languages.\nPushdown Automata (PDA): Definition of Pushdown Automata, The languages of a PDA, Normal forms for Context Free Grammar.",
+        "hours": 11
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Introduction to Compilers & Parsing\nIntroduction to Compilers",
+        "content": "Different Phases of Compilers, Comparison of Compilers and Interpreters. Top-down Parsing: Predictive parser. Bottom-up Parsing: LALR parser.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Intermediate Code Generation and Optimizations\nSyntax-directed translation; Syntax-directed translation schemes, Variants of syntax trees; Three-address code; Types and declarations; Translation of expressions; Type checking; Control flow; Various techniques of machine independent optimization.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Run-Time Environments & Code Generation\nRun-Time Environments",
+        "content": "Storage Organization; Stack allocation of space; Access to non-local data on the stack; Heap management; Introduction to garbage collection.\nCode Generation: Issues in the design of Code Generator; The Target language; Addresses in the target code; Basic blocks and Flow graphs; Optimization of basic blocks; A Simple Code Generator.",
+        "hours": 10
+      }
+    ],
+    "references": [
+      "John E. Hopcroft, Rajeev Motwani, Jeffrey D. Ullman, \"Introduction to Automata Theory, Languages and Computation\", Pearson Education, 3/E, 2013.",
+      "Peter Linz, \"An Introduction to Formal Languages and Automata\", Narosa Publishing House, 5/E, 2011.",
+      "Alfred V Aho, Monica S. Lam, Ravi Sethi, Jeffrey D Ullman, \"Compilers- Principles, Techniques and Tools\", 2/E, Addison-Wesley, 2007.",
+      "D.M. Dhamdhere, \"System Programming and Operating Systems\", 2/E (Revised), Tata McGraw - Hill, 2009 reprint."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSC602",
+    "title": "Artificial Intelligence and Machine Learning",
+    "courseCode": "22UCSC602",
+    "courseTitle": "Artificial Intelligence and Machine Learning",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "Python Programming Fundamentals",
+    "clos": [
+      "To introduce the basic concepts, theories and state-of-the-art techniques of artificial intelligence and machine learning.",
+      "Enable student with knowledge enough to be a self-learner in exploring the application of machine learning /AI algorithms in the different fields of science, medicine, finance etc."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Explain the search techniques for any real time problems.\n       Substantial: - | Moderate: 3,4 | Slight: 1,2",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Apply Knowledge representation using First order logic for making decisions.\n       Substantial: - | Moderate: 3,4 | Slight: 1,2",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Apply regression and classification techniques for prediction\n       Substantial: - | Moderate: 3,4 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Apply the concepts of machine learning to the real-world problems.\n       Substantial: - | Moderate: 3,4 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Demonstrate machine learning techniques to solve complex problems.\n       Substantial: 3 | Moderate: - | Slight: -\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n1.0 | 1.0 | 2.0 | 2.0 | 2.5 | - | - | - | - | - | - | - | - | - | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Introduction to AI & State Space Search\nIntroduction",
+        "content": "AI Problems Underlying Assumption, AI Techniques, Criteria for Success.\nState Space Search & Heuristic Search Techniques: Defining the Problems as A State Space Search, Production Systems, Searching Techniques like Informed and Uniformed Search.\nGenerate And-Test: Hill Climbing, Best-First Search, Problem Reduction, Constraint Satisfaction, and Means-ends Analysis.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Knowledge Representation\nIssues, Representations and Mappings, Approaches to Knowledge Representation.\nUsing Predicate Logic",
+        "content": "Representing, Computable Functions and Predicates, Resolution. Representing Knowledge Using Rules, Procedural Versus Declarative Knowledge, Forward Versus Backward Reasoning.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Linear Regression & Linear Models for Classification\nLinear Regression",
+        "content": "Multivariate Regression, Logistic regression, Polynomial Regression.\nLinear Models for Classification: Decision Trees, Regression Trees, K-nearest neighbors (KNN) algorithm. Bayes Theorem.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Unsupervised Learning and Clustering\nk-means clustering, hierarchical clustering, generative adversarial network, Dimensionality Reduction.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - V",
+        "title": "",
+        "content": "Perceptron and Neural Networks\nNeural Networks - Introduction, Early Models, Perceptron Learning, Backpropagation, Initialization, Training & Validation, Support Vector Machines, Introduction, Early Models.",
+        "hours": 8
+      }
+    ],
+    "references": [
+      "Elaine Rich and Kevin Knight, \"Artificial Intelligence\", 2/E, Tata McGraw-Hill, 2005.",
+      "Stuart Russel and Peter Norvig, \"Artificial Intelligence: A Modern Approach\", 3/E, Prentice Hall, 2009.",
+      "Trevor Hastie, Robert Tibshirani, and Jerome H. Friedman, \"The Elements of Statistical Learning\".",
+      "Christopher Bishop, \"Pattern Recognition and Machine Learning\", Mitchell Tom, \"Machine Learning\", McGraw Hill, 1997."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSE521",
+    "title": "Internet of Things",
+    "courseCode": "22UCSE521",
+    "courseTitle": "Internet of Things",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-2) 4",
+    "credits": 4,
+    "contactHours": 39,
+    "prerequisites": "any programming language",
+    "clos": [
+      "This course provides the basic understanding of IoT technology, communication protocols, sensors and its applications. It focuses on setting up IoT ecosystem to implement use cases by applying the key concepts of IoT."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Explain the basics of networking and emergence of IoT.\n       Substantial: - | Moderate: 5 | Slight: 1, 12",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Explain the use of sensors and actuators in IoT ecosystem.\n       Substantial: - | Moderate: 5 | Slight: 1, 12",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Explain the use cases of IoT and the use of sensors & actuators in IoT ecosystem.\n       Substantial: - | Moderate: 5, 13 | Slight: 1, 12",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Explain the use cases of IoT in various domains and perform analytics using ML algorithms\n       Substantial: - | Moderate: 5, 13 | Slight: 1, 12",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Develop IoT applications using Arduino and Raspberry Pi by making use of sensors and modules.\n       Substantial: 13 | Moderate: 14 | Slight: 1, 5, 9, 15\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n1.0 | - | - | - | 1.6 | - | - | - | 1.0 | - | - | 1.0 | 2.7 | 2.0 | 1.0",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Basics of Networking, Predecessors of IoT & Emergence of IoT\nBasics of Networking",
+        "content": "Introduction, network types, layered network models.\nPredecessors of IoT: WSNs, M2M communications, cyber physical systems;\nEmergence of IoT: Introduction, evolution of IoT, enabling IoT and interdependence of technologies, IoT networking components.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - II",
+        "title": "IoT sensing and actuation, IoT connectivity and communication technologies\nIoT sensing and actuation",
+        "content": "Introduction, sensors, sensor characteristics, sensorial deviations, sensing types, sensing considerations, actuator types, actuator characteristics.\nIoT connectivity and communication technologies: IEEE 802.15.4, Zigbee, WirelessHART, RFID, NFC, Z-wave, LoRa, Wi-Fi, Bluetooth; infrastructure protocols, discovery protocols, data protocols, identification protocols, semantic protocols.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Associated IoT technologies & Fog Computing\nAssociated IoT technologies",
+        "content": "Cloud computing: introduction, virtualization, cloud models, SLAs, cloud implementation, sensors-as-a-service.\nFog Computing: introduction, fog computing architecture, fog computing in IoT, applications of fog computing.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Use cases of IoT, Paradigms, challenges and the Future, IoT Analytics\nUse cases of IoT",
+        "content": "Agricultural IoT, Vehicular IoT, Healthcare IoT.\nParadigms, challenges and the Future: evolution of new IoT paradigms; challenges associated with IoT; emerging pillars of IoT.\nIoT Analytics: Introduction, algorithms of ML, performance metrics of ML algorithms.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Arduino Programming, Integration of Sensors & Actuators, Raspberry Pi\nArduino Programming",
+        "content": "Features of Arduino, Arduino UNO, Arduino IDE, Arduino sketch structure, Arduino function libraries, Blinking LED example; Operators, control statements, loops, arrays, string, interrupts, Traffic Control System example.\nIntegration of Sensors, Actuators and modules with Arduino: Sensor Types, Sensor Interface with Arduino, Interfacing DHT, LM35, LDR, Accelerometer and HC-SR04 sensors with Arduino; HC05 Bluetooth module, Features, Interfacing HC05 with Arduino, Controlling LED using Bluetooth; ESP8266 wifi module, Features, Send LM35 sensor data to cloud using wifi module.\nRaspberry Pi: Installation; remotely accessing the Raspberry Pi; accessing GPIO pins; configuring WiFi on Raspberry Pi; experiments with Raspberry Pi.",
+        "hours": 8
+      }
+    ],
+    "references": [
+      "Sudip Misra, Anandarup Mukherjee, Arijit Roy, \"Introduction to IoT\", Cambridge university press, 2021.",
+      "Arshdeep Bahga, Vijay Madisetti, \"Internet of Things - A Hands-on Approach\", Universities Press, 2015.",
+      "Ammar Rayes, Samer Salam, \"Internet of Things From Hype to Reality - The Road to Digitalization\", 2/E, Springer Nature Switzerland AG 2017, 2019."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSE522",
+    "title": "Operations Research",
+    "courseCode": "22UCSE522",
+    "courseTitle": "Operations Research",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(4-0-0) 4",
+    "credits": 4,
+    "contactHours": 52,
+    "prerequisites": "Algebra and Probability",
+    "clos": [
+      "Apply the fundamental techniques (graphical method, simplex method, dual simplex method) of operations research to solve real world problems.",
+      "Estimate the transportation and assignment costs.",
+      "Design, code, test, and debug programs to solve problems in the domain of operations research."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Formulate real-world problems in the form of mathematical model and solve using graphical method.\n       Substantial: - | Moderate: 2 | Slight: 1",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Formulate real-world problems in the form of mathematical model and solve using simplex and artificial variables techniques.\n       Substantial: - | Moderate: 1,2,3 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Solve LP problems using dual simplex method and perform sensitivity analysis.\n       Substantial: - | Moderate: 1,2,3 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Build Models to Solve Transportation and Assignment problems.\n       Substantial: - | Moderate: 1,2 | Slight: 5",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Solve a given problem using game theory techniques.\n       Substantial: - | Moderate: 1,2 | Slight: 5\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n1.8 | 2.0 | 2.0 | - | 1.0 | - | - | - | - | - | - | - | - | - | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "",
+        "content": "Introduction to Linear Programming & Graphical Method\nDefinitions and various phases of operations research, Role of computers in operations research, formulating a problem as a mathematical model in the form of linear programming (LP) problem - Minimization and Maximization Types, Solving LP problems using Graphical method.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "Simplex Method & Artificial Variables Techniques\nCanonical and Standard forms of LP problem, The simplex method - examples, Artificial variables Techniques (Big M and Two-Phase method) - examples.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - III",
+        "title": "",
+        "content": "Advanced Topics in Linear Programming\nDuality, Dual Simplex Method, Economic interpretation of duality, Sensitivity analysis, Dynamic Programming.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Transportation Model & Assignment Model\nTransportation Model",
+        "content": "Introduction, Formulation, Methods for Initial Basic Feasible solution, Improving the basic feasible solution using Stepping Stone and MODI methods.\nAssignment Model: Introduction, Formulation, Comparison with transportation model, Hungarian method.",
+        "hours": 12
+      },
+      {
+        "unit": "Unit - V",
+        "title": "",
+        "content": "Game Theory\nIntroduction, Formulation, Strategies - Pure and Mixed, Methods for solving Game theory problems - Saddle point, Rule of Dominance, Arithmetic method, Graphical method.",
+        "hours": 10
+      }
+    ],
+    "references": [
+      "Er. Premakumar Gupta and Dr. D.S.Hira, \"Operations Research\", S Chand Publications, 2014.",
+      "Frederick S. Hillier and Gerald J. Lieberman, \"Introduction to Operations Research\", 8th Edition, Tata McGraw Hill, 2005.",
+      "Wayne L. Winston, \"Operations Research Applications and Algorithms\", 4th Edition, Thomson Course Technology, 2003.",
+      "Hamdy A T, \"Operations Research: An Introduction\", 9th Edition, Pearson Publishers, 2014."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSE523",
+    "title": "Digital Image Processing",
+    "courseCode": "22UCSE523",
+    "courseTitle": "Digital Image Processing",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(4-0-0) 4",
+    "credits": 4,
+    "contactHours": 52,
+    "prerequisites": "- Basics of Statistics - Linear Algebra",
+    "clos": [
+      "To learn fundamental theories and techniques of digital image processing.",
+      "To acquire the skill necessary to explore advanced topics of digital image processing."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Describe the principles of Digital Image Processing.\n       Substantial: - | Moderate: 1,2 | Slight: 3,5,13,14",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Demonstrate the image enhancement techniques that include primitives image sensing and acquisition techniques, image formation, image representation & relationship between the pixels.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Explain the basic principles of mathematical morphology & write program to extract the characteristic features of image using morphological operations.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Apply segmentation techniques for a given application scenario.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Explain and implement the core principles of image representation techniques.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 15\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n2.0 | 2.0 | 1.8 | - | 1.0 | - | - | - | - | - | - | - | 2.6 | 2.6 | 1.0",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "",
+        "content": "Digital Image Fundamentals\nIntroduction, Applications, Fundamental Steps in Digital Image Processing, Elements of visual perception, Image sensing and acquisition, Image Sampling and Quantization, Basic relationships between pixels.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "Intensity Transformations and Spatial Filtering\nBasic Intensity Transformation Functions, Histogram Processing; Fundamentals of Spatial Filtering, Smoothing and Sharpening Spatial filters.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - III",
+        "title": "",
+        "content": "Morphological Image Processing\nErosion and Dilation, Opening and Closing, Hit or Miss Transforms, Basic Morphological Algorithms, GrayScale Morphology.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Image Segmentation\nPoint, Line, and Edge Detection, Thresholding, Region-Based Segmentation, Segmentation Using Morphological Watersheds.",
+        "hours": 12
+      },
+      {
+        "unit": "Unit - V",
+        "title": "",
+        "content": "Representation and Description\nImage Representation, Boundary and Regional Descriptors.",
+        "hours": 10
+      }
+    ],
+    "references": [
+      "Rafael C Gonzalez & Richard E Woods, \"Digital Image Processing\", 3rd Edition, Pearson Education, 2016.",
+      "Milan Sonka, Vaclav Hlavac & Roger Boyle, \"Image Processing, Analysis and Machine Vision\", 2nd Edition, Thomson Learning, 2001.",
+      "Anil K Jain, \"Fundamentals of Digital Image Processing\", Prentice-Hall of India Pvt. Ltd., 1997.",
+      "B. Chanda & Dutta Majumder, \"Digital Image Processing and Analysis\", Prentice-Hall, India, 2002."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSE620",
+    "title": "Advanced Data Structures and Algorithms",
+    "courseCode": "22UCSE620",
+    "courseTitle": "Advanced Data Structures and Algorithms",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "- Programming language (any) - Data Structures - Algorithms",
+    "clos": [
+      "Asymptotic and Amortized Analyses",
+      "Linear sorting algorithms",
+      "Advanced data structures such as Heaps, B-trees, Red-Black trees etc.",
+      "String matching algorithms"
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Analyze the performance of the given algorithm using asymptotic notations and amortized techniques.\n       Substantial: - | Moderate: 1,2 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Explain the working and assumptions of linear sorting methods and apply them to solve a given problem.\n       Substantial: - | Moderate: 2,13 | Slight: 1",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Compare the working of string matching algorithms and use them appropriately in developing applications.\n       Substantial: - | Moderate: 2,13 | Slight: 1",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Build and perform the operations on heap structures.\n       Substantial: - | Moderate: 2,13 | Slight: 1",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Build and perform the operations on search structures.\n       Substantial: - | Moderate: 2,13 | Slight: 1",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-6",
+        "text": "Use the hash tables for the implementation of dictionary operations.\n       Substantial: - | Moderate: 2,13 | Slight: 1",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-7",
+        "text": "Choose the appropriate data structure and use relevant algorithms to solve problems in different domains including project management.\n       Substantial: - | Moderate: 2,13 | Slight: 1,11\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n1.1 | 2.0 | - | - | - | - | - | - | - | - | 1.0 | - | 2.0 | - | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Introduction to Complexity Analysis & Linear Sorts\nIntroduction to Complexity Analysis",
+        "content": "Review of Asymptotic notations and their properties, Amortized analysis – Aggregate, Accounting and Potential methods.\nLinear Sorts: Counting Sort, Bucket Sort, and Radix Sorting with Analysis for all algorithms.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "String Matching\nNaive algorithm; Rabin-Karp algorithm; String matching with Finite automata, KMP algorithm, Boyer-Moore algorithm.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Heap Structures & Search Structures\nHeap Structures",
+        "content": "Binomial heaps, Fibonacci heaps.\nSearch Structures: 2-3 trees, 2-3-4 trees, B-trees, B+ trees, Red-black trees.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Hashing\nDirect Address Tables, Hash Tables, Collision Resolution by Chaining – Analysis, Hash Functions – Properties, Division and Multiplication methods, Universal Hashing, Open Addressing – Linear and Quadratic Probing, Double hashing.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - V",
+        "title": "",
+        "content": "Applications\nHuffman coding, Garbage collection and compaction, Min-Cut Max-Flow algorithm, Activity networks.",
+        "hours": 7
+      }
+    ],
+    "references": [
+      "Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, Clifford Stein, \"Introduction to Algorithms\", 3/E, Prentice Hall India, 2009.",
+      "E. Horowitz, S. Sahni and Dinesh Mehta, \"Fundamentals of Data structures in C++\", Galgotia, 2006.",
+      "Anany Levitin, \"Introduction to the Design and analysis of algorithms\", 3/E, Pearson Education, 2011."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSE621",
+    "title": "Computer Graphics",
+    "courseCode": "22UCSE621",
+    "courseTitle": "Computer Graphics",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "- Basic Engineering Graphics - Linear Algebra (Scalars, Vectors, Matrices) - Algorithms and C programming.",
+    "clos": [
+      "This course introduces fundamental principles of computer graphics, its architecture and how transformations of objects are carried out. It facilitates students to identify good design principles to solve challenges involved in simulating real world objects/conditions. It also provides the students to learn and apply the aspects of interaction with computer and exposes them to open-source tools like OpenGL."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Explain the principles of Computer Graphics Architecture used in industry relevant tool like OpenGL.\n       Substantial: - | Moderate: 13,14 | Slight: 1,2,12",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Explain the design objectives of APIs used in OpenGL.\n       Substantial: - | Moderate: 14,12 | Slight: 1,5",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Apply input interaction techniques used in graphics environment.\n       Substantial: 14 | Moderate: 2 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Apply affine transformations to solve problems relating to object transformations.\n       Substantial: 13 | Moderate: 14 | Slight: 1",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Discriminate the views of objects in parallel and perspective projections under various lighting conditions.\n       Substantial: - | Moderate: 13 | Slight: 14",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-6",
+        "text": "Formulate mathematical strategies for scan conversion algorithms to realize basic primitives and represent curve and surfaces.\n       Substantial: 13,14 | Moderate: - | Slight: 1,12\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n1.0 | 1.5 | - | - | 1.0 | - | - | - | - | - | - | 1.3 | 2.5 | 2.1 | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Introduction to Computer Graphics & Input/Interaction\nIntroduction",
+        "content": "Applications of computer graphics; A graphics system; Images: Physical and synthetic; Imaging systems; The synthetic camera model; The programmer's interface; Graphics architectures; Programmable pipelines; Performance characteristics. Graphics Programming: The Sierpinski gasket; Programming two dimensional applications.\nInput and Interaction: Interaction; Input devices; Clients and servers; Display lists; Display lists and modeling; Programming event-driven input; Menus; Picking; A simple CAD program; Building interactive models; Animating interactive programs; Design of interactive programs; Logic operations.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "Geometric Objects and Transformations\nScalars, points, and vectors; Coordinate systems and frames; Modeling a colored cube; Affine transformations; Rotation, translation and scaling; Transformations in homogeneous coordinates; Concatenation of transformations; Interfaces to three-dimensional applications.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Viewing and Lighting, OpenGL\nViewing and Lighting",
+        "content": "Classical and computer viewing; Viewing with a computer; Positioning of the camera; Simple projections; Projections in OpenGL, Hidden surface removal; Parallel-projection matrices; Perspective-projection matrices.\nOpenGL: Introduction to OpenGL; Programming two-dimensional Application; The OpenGL API; Primitives and Attributes; Color; Control Functions.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Basic Raster Graphics Algorithms for drawing 2D primitives\nScan converting lines, circles, Filling Rectangles, Polygons; Clipping in a raster world; Clipping lines, polygons; Anti-aliasing.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Lighting and Shading, Representing Curves and Surfaces\nLighting and Shading",
+        "content": "Light and matter; Light sources; The Phong lighting model.\nRepresenting Curves and Surfaces: Parametric Cubic Curves – Hermite Curves, Bézier Curves.",
+        "hours": 7
+      }
+    ],
+    "references": [
+      "Edward Angel, \"Interactive Computer Graphics A Top-Down Approach with OpenGL\", 5th Edition, Addison-Wesley, 2008.",
+      "James D Foley, Andries Van Dam, Steven K Feiner & John F Hughes, \"Computer Graphics Principles and Practice\", 2nd Edition, Addison-Wesley, 1997.",
+      "Edward Angel & Dave Shreiner, \"Interactive Computer Graphics A Top-Down Approach with Shader-Based OpenGL\", 6th Edition, Addison-Wesley, 2012.",
+      "F.S. Hill, Jr., \"Computer Graphics Using OpenGL\", 2nd Edition, Pearson Education, 2005.",
+      "Donald Hearn and Pauline Baker, \"Computer Graphics- OpenGL Version\", 2nd Edition, Pearson Education, 2003."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSE630",
+    "title": "Data Science and Applications",
+    "courseCode": "22UCSE630",
+    "courseTitle": "Data Science and Applications",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "Statistics Contents",
+    "clos": [
+      "This course is a 3-credit undergraduate course focusing on the different types of data, data preprocessing and analysis techniques. The details of python language are discussed to enable the students to perform data analytics."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Understanding the data science project life cycle and its applications\n       Substantial: - | Moderate: 1 | Slight: 2",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Apply the preprocessing methods to the raw data to make it available for analysis.\n       Substantial: - | Moderate: 1,2,4 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Use the Python language to perform the data visualization and the analysis using fundamental statistical techniques\n       Substantial: - | Moderate: 1,3 | Slight: 5,14",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Extract meaningful insights from the data and transform the data using dimensionality reduction techniques\n       Substantial: - | Moderate: 1,2 | Slight: 3",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Analyze the large-scale data that is derived from social networks\n       Substantial: - | Moderate: 1,2 | Slight: 3\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n2.0 | 1.7 | 1.3 | 2 | 1 | - | - | - | - | - | - | - | - | 1 | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Introduction to Data Science & Big Data\nIntroduction",
+        "content": "Evolution, Roles, Stages in Data Science Project, Applications, Data Security and Privacy Issues. Big Data and Data Science hype, Understanding Big Data: Data, Data Storage and Analysis, Comparison with Other Systems – RDBMS, Grid Computing, Volunteer Computing.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Data Preprocessing & Data Analysis Techniques\nData",
+        "content": "Data types - Structured and Unstructured, Challenges with Unstructured data, Data Collections - Social media data, Multi modal data, Data Storage and Presentation.\nData Preprocessing: Cleaning, Integration, Transformation, Reduction, Discretization.\nData Analysis Techniques: Descriptive analysis, Diagnostic, Predictive, Prescriptive, Exploratory Analysis, Mechanistic Analysis.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Python Programming for Data Science\nPandas data frame and data frame related operations - Reading files, Exploratory data analysis, Data preparation and preprocessing, Data visualization - Loading the data, Plotting the Data Statistics and Machine Learning",
+        "content": "Basic Statistics, Regression, Classification, Clustering.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Feature Generation and Feature Selection\nMotivating application",
+        "content": "user (customer) retention. Feature Generation (brainstorming, role of domain expertise, and place for imagination), Feature Selection algorithms. Filters; Wrappers; Dimensionality Reduction, Singular Value Decomposition, Principal Component Analysis.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - V",
+        "title": "",
+        "content": "Mining Social-Network Graphs\nSocial networks as graphs, Clustering of graphs, Direct discovery of communities in graphs, Partitioning of graphs.",
+        "hours": 7
+      }
+    ],
+    "references": [
+      "Chirag Shah, \"A Hands on Introduction to Data Science\", Cambridge University Press, 2020.",
+      "Doing Data Science, Cathy O'Neil and Rachel Schutt, Straight Talk from The Frontline, O'Reilly, 2014.",
+      "Mining of Massive Datasets V2.1, Jure Leskovec, Anand Rajaraman and Jeffrey Ullman, Cambridge University Press, 2nd Edition, 2014.",
+      "Mastering python for data science, Samir Madhavan."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSE631",
+    "title": "Ad-hoc Networks",
+    "courseCode": "22UCSE631",
+    "courseTitle": "Ad-hoc Networks",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "- Data Communications - Computer Networks - C programming",
+    "clos": [
+      "This course covers major aspects of wireless ad hoc networks, from design through performance issues to application requirements. It starts with characteristics features, applications of wireless ad hoc networks, different types of routing protocols and understanding the security issues and various QoS requirements."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Explain the design issues of protocol stack.\n       Substantial: - | Moderate: 3,13 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Compare the architecture and working of various MAC layer protocols.\n       Substantial: - | Moderate: - | Slight: 1,14",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Apply the knowledge of different routing mechanisms for the better routing decisions in WANETs.\n       Substantial: 3,13 | Moderate: - | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Apply the knowledge of different transport layer protocols for ensuring reliable communication in WANETs.\n       Substantial: 3,13 | Moderate: - | Slight: 15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Identify the challenges in security and QoS issues in WANETs and explain suitable solutions for the same.\n       Substantial: - | Moderate: 2 | Slight: 1\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n1.0 | 2.0 | 2.7 | - | - | - | - | - | - | - | - | - | 2.7 | 1.0 | 1.0",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Adhoc Networks & MAC-1\nAdhoc Networks",
+        "content": "Introduction, Issues in Adhoc wireless networks, Adhoc wireless internet.\nMAC–1: MAC Protocols - Introduction, Issues in designing a MAC protocol, Design goals of a MAC protocol for Adhoc wireless networks.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "MAC-2\nClassification of MAC protocols, Contention based protocols with reservation mechanisms; Contention based MAC protocols with scheduling mechanism, MAC protocols that use directional antennas, Other MAC protocols.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - III",
+        "title": "",
+        "content": "Routing\nProactive and Reactive Routing Protocols, Hybrid routing protocol, Routing protocols with effective flooding mechanisms, Hierarchical routing protocols, Power aware routing protocols.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Transport Layer\nProtocols - Introduction, Issues in designing a transport layer protocol, Design goals of a transport layer protocol, Classification of transport layer solutions, TCP over Ad hoc wireless Networks, Other transport layer protocols.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Security & QoS\nSecurity",
+        "content": "Introduction, Network security requirements, Issues & challenges in security provisioning, Network security attacks, Key management, Secure routing.\nQoS: Introduction, Issues and challenges in providing QoS, Classification of QoS solutions, MAC layer solutions, network layer solutions.",
+        "hours": 7
+      }
+    ],
+    "references": [
+      "C. Siva Ram Murthy & B. S. Manoj, \"Adhoc Wireless Networks\", 2nd Edition, Pearson Education, 2005.",
+      "Ozan K. Tonguz and Gianguigi Ferrari, \"Ad hoc Wireless Networks\", John Wiley, 2006.",
+      "Xiuzhen Cheng, Xiao Huang, Ding-Zhu Du, \"Ad hoc Wireless Networking\", Kluwer Academic Publishers, 2004.",
+      "C.K. Toh, \"Adhoc Mobile Wireless Networks, Protocols and Systems\", Prentice Hall PTR, 2007."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSE632",
+    "title": "UNIX Systems Programming",
+    "courseCode": "22UCSE632",
+    "courseTitle": "UNIX Systems Programming",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "- UNIX operating system and its commands - Operating Systems Fundamentals - Basics of Networking",
+    "clos": [
+      "This course facilitates the students to get familiarity with system calls, UNIX kernel structure and use of standards like ANSI and POSIX in programming."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Describe the ANSI and POSIX standards used in UNIX operating system and programming\n       Substantial: - | Moderate: 1 | Slight: 13",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Explain the UNIX file types and demonstrate the use of UNIX file APIs in programming.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Identify the process management activities of UNIX and write programs that make use of processes and their environment.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Describe the use of signals in UNIX and illustrate the use of signals in programs.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Explain the need of daemons in UNIX and identify the use of daemons in UNIX OS.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-6",
+        "text": "Explain inter process communication mechanisms of UNIX and write programs to demonstrate IPCs for client-server interactions.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-7",
+        "text": "Describe the ANSI and POSIX standards used in UNIX operating system and programming.\n       Substantial: - | Moderate: 1 | Slight: 13\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n2.0 | 2.0 | 2.0 | - | - | - | - | - | - | - | - | - | 2.4 | 3.0 | 1.0",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "ANSI and POSIX Standards, UNIX Files\nANSI and POSIX Standards",
+        "content": "UNIX and ANSI Standards – ANSI C standard, POSIX standards, POSIX environment, POSIX feature test macros, limits checking at compile time and run time; UNIX and POSIX APIs – POSIX APIs, UNIX and POSIX development environment, API common characteristics.\nUNIX Files: file types, UNIX and POSIX file systems, UNIX and POSIX file attributes, inodes in UNIX system V, UNIX kernel support for files, directory files, hard and symbolic links.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "UNIX File APIs\nGeneral file APIs, open, read, write, close, fcntl, lseek, link, unlink, stat, fstat, lstat, access, chmod, fchmod, chown, fchown, lchown, utime, file and record locking, directory file APIs, device file APIs, FIFO file APIs, symbolic link file APIs.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Environment of a UNIX Process, Process Control\nEnvironment of a UNIX Process",
+        "content": "Introduction, main function, process termination, command line arguments, environment list, memory layout of a C program, alloca function, environment variables, setjmp and longjmp functions, getrlimit and setrlimit functions.\nProcess Control: Introduction, process identifiers, fork function, vfork function, exit functions, wait and waitpid functions, race conditions, exec functions, changing user IDs and group IDs, system function.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Process Relationships, Signals and Daemon Processes\nProcess Relationships",
+        "content": "Introduction, terminal logins, network logins, process groups, sessions, controlling terminal, job control.\nSignals and Daemon Processes: Signals – UNIX kernel support for signals, signal, signal mask, sigaction, sigsetjmp and siglongjmp APIs, kill, alarm, interval timers; Daemon Processes – introduction, daemon characteristics, coding rules, error logging, client-server model.",
+        "hours": 9
+      },
+      {
+        "unit": "Unit - V",
+        "title": "",
+        "content": "Interprocess Communication\nIntroduction, pipes, message queues, UNIX APIs for message queues, client-server example for message queue, sockets, socket APIs, client-server example for socket.",
+        "hours": 7
+      }
+    ],
+    "references": [
+      "Terrence Chan, \"UNIX System programming using C++\", Prentice Hall India, 2015.",
+      "W. Richard Stevens, \"Advanced Programming in the UNIX environment\", Pearson Education/ PHI, 2005.",
+      "Kay A Robbins & Steven Robbins, \"Unix Systems Programming: Communication, Concurrency, and Threads\", Prentice Hall Publications, 2003."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSL503",
+    "title": "Python Programming Laboratory",
+    "courseCode": "22UCSL503",
+    "courseTitle": "Python Programming Laboratory",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-2) 1",
+    "credits": 1,
+    "contactHours": 26,
+    "prerequisites": "Knowledge of any programming language",
+    "clos": [
+      "Syntax and semantics of Python programming including lists, tuples and dictionaries",
+      "File handling for CSV and PDF files in Python",
+      "Scientific computing and graphing using Python",
+      "Web interaction using Python",
+      "Develop GUI applications using Python"
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Write programs to solve a given problem using basic syntax and semantics and use tuples, lists and dictionaries",
+        "substantial": "14,15",
+        "moderate": "13",
+        "slight": "4"
+      },
+      {
+        "id": "CO-2",
+        "text": "Write programs to solve problems that involve handling CSV and PDF files",
+        "substantial": "14,15",
+        "moderate": "13,3",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Write programs to solve a given problem using numpy library and plot the data using matplotlib library",
+        "substantial": "14,15",
+        "moderate": "13,3",
+        "slight": "5"
+      },
+      {
+        "id": "CO-4",
+        "text": "Write programs that utilize parses to parse web data",
+        "substantial": "14,15",
+        "moderate": "13,5",
+        "slight": "9"
+      },
+      {
+        "id": "CO-5",
+        "text": "Develop simple and fully featured GUI applications using EasyGUI and Tkinter   \t\t\t\t\t 14,15   13   9\n       \n\nPractical Sessions : Conduction of Practical Sessions (Suggested Platforms: Python IDLE, Jupyter notebooks)\n1) Basic syntax and semantics of Python language [Textbook-1: Chapters-1 to 8]\n2) Work with lists, tuples and dictionary to demonstrate various use cases [Textbook-1: Chapter-9]\n3) Work with files, manipulate files, file operations on CSV files and create & modify PDF files [Textbook-1: Chapter-12, Chapter-14]\n4) Explore numpy and matplotlib libraries to use arrays and visualize the data in the form of plots [Textbook-1: Chapter-17]\n5) Parse website data using parsers and interact with forms and other website components [Textbook-1: Chapter-16]\n6) Create simple GUI with EasyGUI and fully-featured GUI with Tkinter [Textbook-1: Chapter-18]                                                             26 Hrs",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "2.0",
+      "4": "1.0",
+      "5": "1.5",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "1.0",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "2.0",
+      "14": "3.0",
+      "15": "3.0",
+      "16": "-"
+    },
+    "units": [],
+    "references": [
+      "Fletcher Heisler, et. al., \"A practical introduction to Python 3\", 4th edition, Real Python (https://realpython.com/), 2020, ISBN: 9781775093329 (paperback), ISBN: 9781775093336 (electronic)",
+      "Hans-Petter Halvorsen, \"Python Programming\", 2019, https://www.halvorsen.blog, ISBN:978-82-691106-4-7",
+      "Fabrizo Romano, \"Learning Python\", 2015, Packt Publishing, ISBN 978-1-78355-171-2",
+      "Igor Milovanovic, et. al., \"Python Data Visualization Cookbook\", 2nd edition, Packt Publishing, ISBN 978-1-78439-669-5"
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod",
+    "suggestedPlatforms": "Python IDLE, Jupyter notebooks",
+    "practicalIntro": "Practical sessions shall include Python programs on the following:",
+    "practicalList": [
+      "Basic syntax and semantics of Python language [Textbook-1: Chapters-1 to 8]",
+      "Work with lists, tuples and dictionary to demonstrate various use cases [Textbook-1: Chapter-9]",
+      "Work with files, manipulate files, file operations on CSV files and create & modify PDF files [Textbook-1: Chapter-12, Chapter-14]",
+      "Explore numpy and matplotlib libraries to use arrays and visualize the data in the form of plots [Textbook-1: Chapter-17]",
+      "Parse website data using parsers and interact with forms and other website components [Textbook-1: Chapter-16]",
+      "Create simple GUI with EasyGUI and fully-featured GUI with Tkinter [Textbook-1: Chapter-18]"
+    ],
+    "webResources": [
+      "\"Learn Python - Free Interactive Python Tutorial,\" Learnpython.org, 2019. https://www.learnpython.org/",
+      "\"Learn Python Tutorials,\" www.kaggle.com. https://www.kaggle.com/learn/python/",
+      "\"Tutorial - Visualization with Python,\" www.mit.edu., https://www.mit.edu/~amidi/teaching/data-science-tools/tutorial/data-visualization-with-python/ (accessed May 06, 2024)."
+    ]
+  },
+  {
+    "code": "22UCSL504",
+    "title": "Database Management Systems Lab",
+    "courseCode": "22UCSL504",
+    "courseTitle": "Database Management Systems Lab",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-2) 1",
+    "credits": 1,
+    "contactHours": 26,
+    "prerequisites": "Registration for / Completion of: DBMS theory course",
+    "clos": [
+      "This laboratory course focuses on hands on experience on creation of data models, database design, programming using SQL/PL-SQL and development of an application using any high-level language."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Identify entities, attributes, their relationships and prepare ER model for the given problem.",
+        "substantial": "2,3,13",
+        "moderate": "-",
+        "slight": "15"
+      },
+      {
+        "id": "CO-2",
+        "text": "Design database in appropriate normal form for the given problem.",
+        "substantial": "2,3,13",
+        "moderate": "-",
+        "slight": "15"
+      },
+      {
+        "id": "CO-3",
+        "text": "Write SQL queries using all the standard clauses, correlated queries, aggregate and date related functions for the given application scenario.",
+        "substantial": "2,3,13,14",
+        "moderate": "-",
+        "slight": "15"
+      },
+      {
+        "id": "CO-4",
+        "text": "Write the programs using advanced features of data base programming that includes PL/SQL, Cursors, Triggers, Stored procedures and Functions for given application scenario.  2,3,13,14   -   15\n      \n\n\nPractical Component : Standalone Preparatory Exercises\nMultiple standalone preparatory exercises to meet the course outcomes including ER modeling, schema creation, normalization, advanced SQL queries, and PL/SQL programming (Cursors, Triggers, Stored Procedures, Functions).                                                             26 Hrs",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "3.0",
+      "3": "3.0",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "3.0",
+      "14": "3.0",
+      "15": "1.0",
+      "16": "-"
+    },
+    "units": [],
+    "references": [
+      "Elmasri & Navathe, \"Fundamentals of Database Systems\", 6/E, Addison-Wesley, 2012.",
+      "Raghu Ramakrishnan & Johannes Gehrke, \"Database Management Systems\", 3/E, McGraw-Hill, 2003.",
+      "Silberschatz, Korth and Sudharshan, \"Data base System Concepts\", 6/E, McGraw Hill, 2010.",
+      "C.J. Date, A. Kannan & S. Swamynatham, \"An Introduction to Database Systems\", 8/E, Pearson Education, 2006."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSL505",
+    "title": "Minor Project-I",
+    "courseCode": "22UCSL505",
+    "courseTitle": "Minor Project-I",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-4) 2",
+    "credits": 2,
+    "contactHours": 52,
+    "prerequisites": "software engineering fundamentals and programming.",
+    "clos": [
+      "This course enables the student to identify the community expectations in terms of possible engineering solutions and prepare project proposal."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Identify the societal problems.\n       Substantial: - | Moderate: 2,6,7,9,12,13 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Analyze real environment and Formulate the problem statement.\n       Substantial: - | Moderate: 2,9,12,13 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Conduct exhaustive literature Survey.\n       Substantial: - | Moderate: 2,9,12,13 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Propose sustainable engineering solutions / prototypes.\n       Substantial: - | Moderate: 3,5,7,12,13 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Prepare the report and communicate effectively through presentation.\n       Substantial: - | Moderate: 8,9,10,12 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-6",
+        "text": "Manage the project in terms of various resources in a particular discipline or in a multi-disciplinary domain.\n       Substantial: - | Moderate: 11 | Slight: -\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n- | 2 | 2 | - | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | - | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [],
+    "references": [
+      "Guidelines and Rubrics notified by Department Undergraduate Committee (DUGC).",
+      "IEEE Standards for documentation, presentation, and literature survey.",
+      "General Instructions to Students",
+      "- Students are expected to perform extensive literature survey, identify problem statements and prepare synopsis in consultation with project guide/supervisor. Students are expected to submit Synopsis- Initial approved by project guide, to the project coordinator as per schedule notified. A copy is to be maintained with students and the guide.",
+      "- Notification/schedules and evaluation procedures will be sent to all students in Google groups.",
+      "- Batch size is of maximum 4 students.",
+      "- A teacher can guide/supervise maximum of 2 UG project groups.",
+      "- The department will financially support presentations of publication of paper only for reputed conference publications.",
+      "Evaluation Procedures",
+      "a) CIE Marks: Awarded by project guide/supervisor and SEE marks by examiners and PCT based on rubrics.",
+      "b) PCT evaluates the work and suggests corrections at end of each phase.",
+      "c) Project guides track weekly interactions.",
+      "d) Evaluation parameters include SRS (10 marks), Design (10 marks), Tools & Standards (5 marks), Implementation (10 marks), Testing (5 marks), Oral Presentation (5 marks), Report & Plagiarism check (5 marks). Total = 50 Marks."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod",
+    "conductionIntro": "A project may belong to any of the following categories:",
+    "conductionList": [
+      "1. Learning Centric: Here the output of the project activity is enhancement of the student's knowledge. Here the student chooses a work with the intension to gain the knowledge.",
+      "2. Application: Traditional Software Engineering project, with appreciable complexity. Scenario of demonstration had to be made clear and Completeness is important.",
+      "3. Product Base: The final output is a novel one which may be the assembly of several existing subsystems. Completeness is important till the user manual."
+    ],
+    "generalInstructions": [
+      "Students are expected to perform extensive literature survey, identify problem statements and prepare synopsis in consultation with project guide/supervisor. Students are expected to submit Synopsis- Initial approved by project guide, to the project coordinator as per the schedule notified. A copy is to be maintained with students and the guide. This registration/ Initial synopsis contains the description of the project concept created and acts as a base line for design and Implementation of the system.",
+      "Notification/schedules and evaluation procedures will be sent to all students in the Google groups created in the department.",
+      "Batch size is of maximum 4 students. Mixing of divisions is not permitted unless it is the sponsored/research project and request is initiated by project supervisor/guide.",
+      "Students may approach the faculty members of CSE department for choosing them as project guide/supervisor.",
+      "A teacher can guide/supervise maximum of 2 UG project groups. However in special case, a DUGC (Project Coordinating Team, PCT, working on the behalf of DUGC) may assign additional project groups to a given teacher.",
+      "The department will financially support presentations of publication of paper only for reputed conference publications.",
+      "DUGC/Project coordinating team (PCT) may be consulted for any other/ missing information."
+    ],
+    "evaluationProcedures": [
+      "a) CIE Marks for the project is to be awarded by project guide/supervisor and SEE marks are to be awarded by examiners (appointed by DUGC) and PCT based on the overall guidelines and project classifications/rubrics by looking into Software Engineering aspects & usefulness w.r.t research/innovation/technology/industry trends through formal interactions and presentations. However, each team is expected to give a formal complete presentation of their work at the end of each phase to project coordinating team (PCT).",
+      "b) PCT evaluates the work and suggest the corrections and observation. All project teams are expected to incorporate these changes in their work. These observations will be made available to Project guides and SEE examiners, which will help them to evaluate and award marks during assessment process.",
+      "c) Project guides should keep track of all interactions they do with project team members on weekly basis.",
+      "d) All Projects are evaluated and individual students are awarded a grade development phases like: requirements, design, implementation, testing including standards like: use of design/architectural patterns, coding standards, use of tools for design/testing, programming practices, documentation and reporting etc...In a special case, innovative or sponsored business applications with focus on recent technological trends / industry trends catering for societal needs may be considered.",
+      "h) If project work contribution/ output is not at satisfactory level, then the assessment results @ appropriate lower grades. All grades/marks are awarded based on individual contributions evaluated from software engineering perspectives specified in the rubrics.",
+      "i) Expected important features:\n--Report preparation using Latex\n--Online plagiarism check report is to be enclosed in the report.\n--Use of IEEE standard. Ex: reference listing and use of PPTs for presentation etc...\n--Use of software tools. Ex: for Design, version control, UI design, Testing etc...\n--Conduction of workshop/ training on technology/domain to students and - Preparation of training material/manual (.doc & .pdf).\n--Publication of paper based on outcome of the project.\n--Submission of proposal to KSCST (Govt. of Karnataka) or other agencies for funding.\n--Any other features suggested by guides/coordinators from time to time."
+    ],
+    "assessmentParameters": [
+      {
+        "slNo": "1",
+        "parameter": "Requirements Analysis (SRS): Abstract and Detailed",
+        "marks": "10"
+      },
+      {
+        "slNo": "2",
+        "parameter": "Design Specification: Use of: UML diagrams, architecture diagram, ER diagram, Patterns etc...Proper cohesiveness and coupling of various components in the system design.",
+        "marks": "10"
+      },
+      {
+        "slNo": "3",
+        "parameter": "Use of Tools and standards.",
+        "marks": "05"
+      },
+      {
+        "slNo": "4",
+        "parameter": "Implementation: Code documentation, style, robustness, maintainability, Testability, Usability (User Experience) etc",
+        "marks": "10"
+      },
+      {
+        "slNo": "5",
+        "parameter": "Testing: for every scenario of all use cases identified.",
+        "marks": "05"
+      },
+      {
+        "slNo": "6",
+        "parameter": "Final Oral Presentation (viva-voce) (IEEE Standards for slides, oral presentation techniques etc...)",
+        "marks": "05"
+      },
+      {
+        "slNo": "7",
+        "parameter": "Project Reports- Final and Intermediate if any: preparation using LATEX and plagiarism check",
+        "marks": "05"
+      }
+    ],
+    "projectNotes": [
+      "1. Sufficiency and completeness of each parameter is to be seen while awarding marks for individual students.",
+      "2. Marks for individual students in a given project team may vary based on individual learning outcomes.",
+      "All project teams are expected to participate in the project exhibition arranged at department level. Project teams are expected to share their project experience to all their juniors and motivate them to take-up challenging work as their project work. During project exhibition, Top 2 projects from the batch will be awarded with a certificate of appreciation at the end of academic year."
+    ]
+  },
+  {
+    "code": "22UCSL603",
+    "title": "Computer Networks Laboratory",
+    "courseCode": "22UCSL603",
+    "courseTitle": "Computer Networks Laboratory",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-2) 1",
+    "credits": 1,
+    "contactHours": 26,
+    "prerequisites": "Data Communication and Computer Networks (registration).",
+    "clos": [
+      "Configuration of networking devices.",
+      "Troubleshooting IPv4 and IPv6 Addressing",
+      "DHCP and DNS Servers"
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Configure the Cisco networking devices like routers, switches, and hubs etc using commands.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 5,15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Simulate different topologies/network using Cisco Packet Tracer application.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 5,15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Manage IP addresses and troubleshooting\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 5,15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Manage applications like Web, Email, DHCP, DNS and FTP.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 5,15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Study on Industry relevant tools to perform traffic management.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 5,15",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-6",
+        "text": "Write C program using RFCs to implement standard protocol using TCP / IP.\n       Substantial: 13,14 | Moderate: 1,2,3 | Slight: 5,15\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n2 | 2 | 2 | - | 1 | - | - | - | - | - | - | - | 3 | 3 | 1\n\nPractical Sessions : Term Work & Lab Experiments\nT1: Building a Simple Network: Set Up Network Topology (Ethernet only), Configure PC Hosts, Configure & Verify Basic Switch Settings [CO-1,2]\nT2: Connecting a Wired and Wireless: Connect to Cloud, Connect Router0, Connect Remaining Devices, Verify Connections, Examine Physical Topology [CO-1,2]\nT3: Troubleshooting IPv4 and IPv6 Addressing: Troubleshoot Issues 1, 2, and 3 [CO-2,3]\nT4: Configuring IPv6 Addresses on Network Devices: Set Up Topology, Configure Basic Router/Switch Settings, Configure IPv6 Manually, Verify End-to-End Connectivity [CO-2,3]\nT5: Designing and Implementing a Subnetted IPv4 Addressing Scheme: Design Subnetting Scheme, Configure Devices, Test and Troubleshoot Network [CO-1,2,3]\nT6: Web and Email: Configure & Verify Web Services, Configure & Verify Email Services [CO-3,4]\nT7: DHCP and DNS Servers: Configure Static IPv4 Addressing, Configure & Verify DNS Records [CO-3,4]\nT8: FTP Servers: Configure FTP Services on Servers, Upload File to FTP Server, Download File from FTP Server [CO-3,4]\nT9: Troubleshooting Connectivity Issues: Troubleshoot & resolve connectivity issues, document issues [CO-1,2,3,4]\nT10: Study on Industry relevant tools to perform traffic management [CO-5]\nT11: Write C program using RFCs to implement standard protocol using TCP / IP [CO-6]                                                             26 Hrs",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [],
+    "references": [
+      "Cisco Networking Academy Lab Manuals and Packet Tracer Guides.",
+      "W. Richard Stevens, \"TCP/IP Illustrated\", Volume 1, Addison-Wesley."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSL604",
+    "title": "Artificial Intelligence and Machine Learning Lab",
+    "courseCode": "22UCSL604",
+    "courseTitle": "Artificial Intelligence and Machine Learning Lab",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-2) 1",
+    "credits": 1,
+    "contactHours": 26,
+    "prerequisites": "1. Logic 2. Discrete Mathematics 3. Programming Fundamentals",
+    "clos": [
+      "This course is in line with the theory course Artificial Intelligence & Machine Learning (22UCSC602). It focuses on hands on experience on creation of data models, database design, programming using appropriate technology."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Represent the Knowledge for the given scenario using appropriate tools techniques and language.\n       Substantial: - | Moderate: 3,4,5 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Identify data preprocessing requirement of a given data set for the learning algorithms.\n       Substantial: - | Moderate: 3,4,5 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Demonstrate of the strengths and weaknesses of regression and classification approaches in machine learning.\n       Substantial: - | Moderate: 3,4,5 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Demonstrate unsupervised algorithms for clustering requirement on a data set from the real world using python.\n       Substantial: - | Moderate: 3,4,5 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Represent the Knowledge for the given scenario using appropriate tools techniques and language.\n       Substantial: - | Moderate: 3,4,5 | Slight: -\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n- | - | 2.0 | 2.0 | 2.0 | - | - | - | - | - | - | - | - | - | -\n\nPractical Component : Course Contents & Problem Assignments\nThere will be one problem with Knowledge Representation and four problems on Machine Learning (Linear Regression, Multilinear regression, Polynomial regression, Decision Tree, K-means clustering). The student will analyze the problem, justify the requirement of AI Approach for the solution, choose the platform or technology for implementations and demonstrate all the steps involved like pre-processing dataset, importing dataset, splitting into training & test sets, training model, predicting results, and visualising training/test set results. An internal examination and 5 problems work will be used to grade performance.                                                             26 Hrs",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [],
+    "references": [
+      "Aurélien Géron, \"Hands-On Machine Learning with Scikit-Learn, Keras, and TensorFlow\", O'Reilly Media.",
+      "Python Data Science Handbook by Jake VanderPlas, O'Reilly Media."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSL605",
+    "title": "Minor Project-II",
+    "courseCode": "22UCSL605",
+    "courseTitle": "Minor Project-II",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-4) 2",
+    "credits": 2,
+    "contactHours": 52,
+    "prerequisites": "- Software Engineering concepts - Any Programming Language",
+    "clos": [
+      "Though the specific objectives of this course depend on the Project chosen, below are the generic objectives of this course:",
+      "Understand the domain, Analyze through Modeling and Implementation through state of the art technology available. To know Software Engineering Principles: Modeling, Estimation, Design standards and architectural issues through use of Standards etc. Also, write modular programs and handle exceptions to provide reliable solutions, to test and verify the programs for different scenarios."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Identify and formulate the problem.\n       Substantial: 11,12 | Moderate: 1,2,8 | Slight: 6,7",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Analyze the problem scenario and Design the solutions to complex engineering problem using software engineering principles or appropriate research methodology.\n       Substantial: 11,12, 13 | Moderate: 2,3,5,8 | Slight: 6,7",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Identify and Implement a feasible solution using appropriate technology, tools, procedures and techniques.\n       Substantial: 11,12,14 | Moderate: 3,4,5,8 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Verify and Validate the proposed system for correctness and to demonstrate compliance with the design and hence the stated requirements/ research gap.\n       Substantial: 11,12,15 | Moderate: 5,8 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Prepare the report and communicate effectively through presentation.\n       Substantial: 10,11 | Moderate: 8,9 | Slight: -\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n2 | 2 | 2 | 2 | 2 | 1 | 1 | 2 | 2 | 3 | 3 | 3 | 3 | 3 | 3",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [],
+    "references": [
+      "Guidelines and Rubrics notified by Department Undergraduate Committee (DUGC).",
+      "IEEE Standards for documentation, LaTeX report preparation, and presentation.",
+      "Evaluation Parameters @ 6th Semester",
+      "Requirements Analysis (SRS): Abstract and Detailed - 20%",
+      "Design Specification: UML, Architecture, ER diagrams, Patterns - 35%",
+      "Use of Tools and standards - 5%",
+      "Implementation: Code documentation, style, robustness, testability, usability - 10%",
+      "Testing: for every scenario of all use cases identified - 10%",
+      "Final Oral Presentation (viva-voce) IEEE Standards - 10%",
+      "Project Reports: LaTeX preparation and plagiarism check - 10%"
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSO640",
+    "title": "Cloud Computing",
+    "courseCode": "22UCSO640",
+    "courseTitle": "Cloud Computing",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "- Operating Systems, Computer Architecture, Computer Networks & Web Technologies. - Programming languages- Java, Web programming",
+    "clos": [
+      "Discuss the concepts, characteristics, delivery models and benefits of cloud computing and explore the key technical, organizational and compliance challenges of cloud computing. Explore virtualization and security issues that arise in cloud computing."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Explain the uses of cloud computing and Identify the architecture, infrastructure and delivery models of cloud computing.\n       Substantial: - | Moderate: 1,4 | Slight: 5",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Explain cloud computing philosophy & computing paradigms.\n       Substantial: - | Moderate: 2,4,5 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Demonstrate the working of VM and VMM on any cloud platforms (public/private), and run a software service on that.\n       Substantial: - | Moderate: 4,8 | Slight: 7",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Explain the policies and procedures for cloud resource management.\n       Substantial: - | Moderate: 1,2,4 | Slight: 5",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Explain and build simple security models using cloud security principles.\n       Substantial: 1, 2, 3 | Moderate: 4, 5 | Slight: 7\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n2.3 | 2.3 | 3.0 | 2.0 | 1.5 | - | 1.0 | 2.0 | - | - | - | - | - | - | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "",
+        "content": "Introduction & Cloud Infrastructure\nCloud computing, Cloud computing delivery models and services, Ethical issues, Cloud vulnerabilities, Cloud computing at Amazon, Cloud computing the Google perspective, Microsoft Windows Azure and online services, Open-source software platforms for private clouds, Cloud storage diversity and vendor lock-in, Energy use and ecological impact, Service level agreements, User experience and software licensing. Exercises and problems.",
+        "hours": 7
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Cloud Computing",
+        "content": "Application Paradigms\nChallenges of cloud computing, Architectural styles of cloud computing, Workflows: Coordination of multiple activities, Coordination based on a state machine model: The Zookeeper, The Map Reduce programming model, A case study: The Gre The Web application, Cloud for science and engineering, High-performance computing on a cloud, Cloud computing for Biology research, Social computing, digital content and cloud computing.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Cloud Resource Virtualization\nVirtualization, Layering and virtualization, Virtual machine monitors, Virtual Machines, Performance and Security Isolation, Full virtualization and Para virtualization, Hardware support for virtualization, Case Study",
+        "content": "Xen a VMM based Para virtualization, Optimization of network virtualization, vBlades, Performance comparison of virtual machines, The dark side of virtualization.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Cloud Resource Management and Scheduling\nPolicies and mechanisms for resource management, Application of control theory to task scheduling on a cloud, Stability of a two-level resource allocation architecture, Feedback control based on dynamic thresholds, Coordination of specialized autonomic performance managers, A utility-based model for cloud-based Web services, Resourcing bundling",
+        "content": "Combinatorial auctions for cloud resources, Scheduling algorithms for computing clouds, Fair queuing, Start-time fair queuing, Borrowed virtual time, Cloud scheduling subject to deadlines, Scheduling MapReduce applications subject to deadlines, Resource management and dynamic scaling.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Cloud Security, Cloud Application Development\nCloud security risks, Security",
+        "content": "The top concern for cloud users, Privacy and privacy impact assessment, Trust, Operating system security, Virtual machine Security, Security of virtualization, Security risks posed by shared images, Security risks posed by a management OS, A trusted virtual machine monitor, Amazon web services: EC2 instances, Connecting clients to cloud instances through firewalls, Security rules for application and transport layer protocols in EC2, How to launch an EC2 Linux instance and connect to it, How to use S3 in java, Cloud-based simulation of a distributed trust algorithm, A trust management service, A cloud service for adaptive data streaming, Cloud based optimal FPGA synthesis.",
+        "hours": 8
+      }
+    ],
+    "references": [
+      "Dan C. Marinescu, \"Cloud Computing: Theory and Practice\", Elsevier (MK), 2013.",
+      "Rajkumar Buyya, James Broberg, Andrzej Goscinski, \"Cloud Computing: Principles and Paradigms\", Wiley, 2014.",
+      "John W. Rittinghouse, James F. Ransome, \"Cloud Computing Implementation, Management and Security\", CRC Press, 2013."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSO641",
+    "title": "Network Management",
+    "courseCode": "22UCSO641",
+    "courseTitle": "Network Management",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "Computer Networks",
+    "clos": [
+      "This course, at undergraduate level for 3 credits, explains the issues for network management arising from a range of security threats, including viruses and denial-of-service attacks. Develop a strategy for ensuring appropriate levels of security in a system designed for a particular purpose."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Explain network communication architecture and goals\n       Substantial: 2,13 | Moderate: - | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Explain and apply Management information Tree (MIT)\n       Substantial: 13,14 | Moderate: 3, 4 | Slight: 5",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Explain structure of management through Management Information Base\n       Substantial: 13 | Moderate: 4 | Slight: 3",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Explain Remote Monitoring, and concept of broadband, security.\n       Substantial: - | Moderate: 4,5 | Slight: 7",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Design and develop network management solutions for the given scenario like Inventory management, fault location and management, performance management, accounting management, report management.\n       Substantial: - | Moderate: 10 | Slight: -\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n- | 3.0 | 2.0 | 2.0 | 1.5 | - | 1.0 | - | - | 2.0 | - | - | 3.0 | 3.0 | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Introduction to Network Management & Basic Foundations\nIntroduction",
+        "content": "Some Common Network Problems; Challenges of Information Technology Managers, Network Management: Goals, Organization, and Functions, Goal of Network Management, Network Provisioning, Network Operations and the NOC, Network Installation and Maintenance; Network and System Management, Network Management System platform, Current Status and Future of Network Management.\nBasic Foundations: Standards, Models, and Language: Network Management Standards, Network Management Model, Organization Model, Information Model – Management Information Trees, Managed Object Perspectives, Communication Model; ASN.1 Terminology, Symbols and Conventions, Objects and Data Types, Object Names, An Example of ASN.1 from ISO 8824; Encoding Structure; Macros, Functional Model.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - II",
+        "title": "SNMPv1 Network Management",
+        "content": "Organization and Information Models\nManaged Network: The History of SNMP Management, Internet Organizations and standards, Internet Documents, The SNMP Model, The Organization Model, System Overview, The Information Model – Introduction, The Structure of Management Information, Managed Objects, Management Information Base.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - III",
+        "title": "SNMPv1 Network Management",
+        "content": "Communication Models & RMON\nCommunication and Functional Models: The SNMP Communication Model – The SNMP Architecture, Administrative Model, SNMP Specifications, SNMP Operations, SNMP MIB Group, and Functional Model.\nSNMP Management - RMON: Remote Monitoring, RMON SMI and MIB, RMON1, RMON1 Textual Conventions, RMON1 Groups and Functions, Relationship Between Control and Data Tables, RMON1 Common and Ethernet Groups, RMON Token Ring Extension Groups, RMON2 – The RMON2 Management Information Base.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Broadband Network Management\nATM Networks",
+        "content": "Broadband Networks and Services, ATM Technology – Virtual Path Virtual Circuit, TM Packet Size, Integrated Service, SONET, ATM LAN Emulation, Virtual LAN; ATM Network Management – The ATM Network Reference Model, The Integrated Local Management Interface, The ATM Management Information Base, The Role of SNMP and ILMI in ATM Management, M1 Interface: Management of ATM Network Element, M2 Interface: Management of Private Networks, M3 Interface: Customer Network Management of Public Networks, M4 Interface: Public Network Management, Management of LAN Emulation. ADSL Architecture, ADSL Channeling Schemes, ADSL Encoding Schemes; ADSL Management ADSL Network Management Elements.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Network Management Tools\nIntroduction to various network management tools. Server Management",
+        "content": "Application Servers, Web Server. Device configuration like Firewall settings, Hot Spot, Gate Ways, Switches etc.",
+        "hours": 7
+      }
+    ],
+    "references": [
+      "Mani Subramanian, \"Network Management Principles and Practice\", 2nd Edition, Pearson Education Publication, 2010.",
+      "Jianguo Ding, \"Advances in Network Management\", 1st Edition, Auerbach Publications, 2016.",
+      "Allan Leinwand, Karen Fang Conroy, & Karen Fang, \"Network Management: A Practical Perspective\", Addison Wesley, 1996.",
+      "Alexander Clemm, \"Network Management Fundamentals\", Cisco, 1st Edition, 2016.",
+      "Experiments",
+      "Analyze bandwidth throughput etc. for a given network.",
+      "Analyze different protocols performance like TCP and UDP for a given point-to-point network.",
+      "Analyze routing protocol performance."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSO642",
+    "title": "Object Oriented Programming (OOP) with C++",
+    "courseCode": "22UCSO642",
+    "courseTitle": "Object Oriented Programming (OOP) with C++",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(3-0-0) 3",
+    "credits": 3,
+    "contactHours": 39,
+    "prerequisites": "Basic programming skills",
+    "clos": [
+      "Understand the fundamentals of object-oriented programming in C++, including defining classes, invoking member methods, using class libraries, etc. Students will be able to handle exceptions in the programs using appropriate mechanisms."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Illustrate the concepts of object-oriented programming, C++ language constructs and design classes for any given problem.\n       Substantial: 1, 2 | Moderate: 3, 13 | Slight: 12,14",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Illustrate and apply dynamic memory management, constructors and destructors.\n       Substantial: 1 | Moderate: 13 | Slight: 12,14",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Illustrate and implement inheritance and understand the benefits of the same.\n       Substantial: 1, 2 | Moderate: 3, 13 | Slight: 12,14",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Illustrate and implement dynamic polymorphism using virtual functions and implement operator overloading concepts.\n       Substantial: 1, 2 | Moderate: 13 | Slight: 12,14",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Design and implement template functions and use exception handling mechanisms.\n       Substantial: 3 | Moderate: 1, 2 | Slight: 12,13,14\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n2.8 | 2.75 | 2.33 | - | - | - | - | - | - | - | - | 1.0 | 1.8 | 1.0 | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Introduction to C++, Class and Objects\nIntroduction to C++",
+        "content": "A Review of Structures, Procedure-Oriented Programming Systems, Object-Oriented Programming Systems, Comparison of C++ with Console Input/Output in C++, Variables in C++, Reference Variables in C++, Function Prototyping, Function Overloading, Default Values for Formal Arguments of Functions, Inline Functions.\nClass and Objects: Introduction to Classes and Objects Member Functions and Member Data, Objects and Functions, Objects and Arrays. Namespaces, Nested Classes.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Dynamic Memory Management, Constructors and Destructors\nDynamic Memory Management",
+        "content": "Introduction, Dynamic Memory Allocation, Dynamic Memory Deallocation, The set_new_handler() function.\nConstructors and Destructors: Constructors, Destructors, The Philosophy of OOPS.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - III",
+        "title": "",
+        "content": "Inheritance\nIntroduction to Inheritance, Base Class and Derived Class Pointers, Function Overriding, Base Class Initialization, The Protected Access Specifier, Deriving by Different Access Specifiers, Different Kinds of Inheritance, Order of Invocation of Constructors and Destructors.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Virtual Functions, Dynamic Polymorphism & Operator Overloading\nVirtual Functions and Dynamic Polymorphism",
+        "content": "The Need for Virtual Functions, Virtual Functions, The Mechanism of Virtual Functions, Pure Virtual Functions, Virtual Destructors and Virtual Constructors.\nOperator Overloading: Operator Overloading, Overloading the Various Operators - Type conversion.",
+        "hours": 8
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Templates & Exception Handling\nTemplates",
+        "content": "Introduction, Function Templates, Class Templates.\nException Handling: Introduction, C-Style Handling of Error generating Codes, C++ Style Solution - the try/throw/catch Construct. Limitation of Exception Handling.",
+        "hours": 7
+      }
+    ],
+    "references": [
+      "Sourav Sahay, \"Object-Oriented Programming with C++\", Oxford University Press, 2006.",
+      "Stanley B. Lippman, Josee Lajoie, Barbara E. Moo, \"C++ Primer\", 4th Edition, Addison Wesley, 2005.",
+      "Herbert Schildt, \"The Complete Reference C++\", 4th Edition, TMH, 2005.",
+      "E. Balagurusamy, \"Object Oriented Programming with C++\", 3rd Edition, McGraw-Hill, 2006."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UCSO643",
+    "title": "Real-Time Operating System using QNX",
+    "courseCode": "22UCSO643",
+    "courseTitle": "Real-Time Operating System using QNX",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(2-0-2) 3",
+    "credits": 3,
+    "contactHours": 26,
+    "prerequisites": "Computer Organization, Digital Electronics and Computer Programming at introductory level and Operating Systems.",
+    "clos": [
+      "This a 3 credit course which will enable student to understand the architecture and core concepts of the QNX RTOS. It will also help student to learn to develop and debug applications using the QNX Momentics IDE and provides knowledge about process and thread management. Student will learn to build and configure QNX boot/OS images for embedded systems."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Describe the QNX OS architecture and its microkernel-based design.\n       Substantial: - | Moderate: - | Slight: 1, 13",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Develop and debug QNX-based applications using appropriate tools.\n       Substantial: - | Moderate: 3, 5, 6 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Apply process / thread management and synchronization techniques in QNX.\n       Substantial: - | Moderate: 13, 14 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Implement inter-process communication methods for real-time systems.\n       Substantial: - | Moderate: 3, 13,14 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Configure and build QNX boot/OS images for specific hardware platforms.\n       Substantial: - | Moderate: 5 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-6",
+        "text": "Develop strong knowledge on the POSIX standards that help in System Application Development\n       Substantial: - | Moderate: - | Slight: 1, 13\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n1.0 | - | 1.5 | - | 2.0 | 2.0 | - | - | - | - | - | - | 1.25 | 1.5 | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Introduction to QNX OS Architecture\nOverview of QNX OS architecture",
+        "content": "microkernel, process manager, and standards. Protected address spaces, process/thread model, and scheduling. Introduction to inter-process communication (IPC) and synchronization. Resource managers and shared objects.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Processes, Threads, and Synchronization\nProcess management",
+        "content": "creation, termination, and memory protection. Thread management: creation, termination, and synchronization. Synchronization techniques: mutexes, semaphores, and condition variables. Hands-on exercises: process/thread creation and synchronization.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Inter-Process Communication (IPC)\nOverview of IPC methods in QNX",
+        "content": "message passing, pulses, and shared memory. Comparing IPC methods: advantages and disadvantages. Practical implementation of IPC in QNX. Hands-on exercises: message passing and shared memory.",
+        "hours": 6
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Hardware Programming and Timing\nHardware access methods",
+        "content": "IO-mapped and memory-mapped IO. Interrupt handling and DMA-safe memory allocation. Timing architecture: periodic timing, one-shot timing, and timeouts. Hands-on exercises: interrupt handling and timing mechanisms.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Building and Configuring QNX Boot/OS Images\nOverview of QNX boot/OS image structure. Components of a boot image",
+        "content": "startup code, kernel, drivers, and scripts. Building and loading boot images onto target hardware. Introduction to resource managers and their implementation.",
+        "hours": 5
+      }
+    ],
+    "references": [
+      "QNX Neutrino RTOS User's Guide, QNX Software Systems.",
+      "Programming for Embedded Systems, Michael Barr, O'Reilly Media.",
+      "Hands-on RTOS with Microcontrollers, Brian Amos, Packt Publishing, 2020.",
+      "Operating System Concepts, Abraham Silberschatz, Peter B. Galvin, Greg Gagne, 9th Edition, Wiley, 2018.",
+      "Laboratory Component",
+      "List of Experiments (Total Lab Contact Hours: 13):",
+      "QNX configuration and application development using QNX Momentics IDE.",
+      "Process and thread creation, management, and synchronization.",
+      "Implementation of IPC methods: passing message and shared memory.",
+      "Interrupt handling and hardware access programming.",
+      "Building and deploying QNX boot/OS images.",
+      "Mini capstone project: Design and implement a QNX-based embedded system.",
+      "Online Resources",
+      "- QNX online training and training material",
+      "- QNX Documentation for SDP 8.0",
+      "- QNX Everywhere page: https://blackberry.qnx.com/en/products/qnx-everywhere",
+      "- QNX Gitlab page: https://gitlab.com/qnx",
+      "- QNX Developer Community forums, Reddit r/QNX, and StackOverflow."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UESK507",
+    "title": "Environmental Studies",
+    "courseCode": "22UESK507",
+    "courseTitle": "Environmental Studies",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(1-0-0) 1",
+    "credits": 1,
+    "contactHours": 13,
+    "prerequisites": "None",
+    "clos": [
+      "The Students are to learn in this course about the need of balanced ecosystem, effects of human activities on environment, optimized use of natural resources including energy extraction and current Environmental issues."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Discuss the concept of ecosystem and effects of human activities on environment.\n       Substantial: - | Moderate: 7 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Describe the adverse effects on health and society due to erratic exploitation of natural resources.\n       Substantial: - | Moderate: - | Slight: 6",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Understand various types of energy, sources of energy.\n       Substantial: - | Moderate: 6 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Explain different types of Pollution and concept of Global warming, Ozone layer depletion.\n       Substantial: - | Moderate: 7 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Discuss the current developments towards NGO to protect environment.\n       Substantial: - | Moderate: 6 | Slight: -\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n- | - | - | - | - | 1.6 | 2 | - | - | - | - | - | - | - | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "",
+        "content": "Environment and Effects of Human activities on Environment\nIntroduction, Ecosystem - Types & Structure of Ecosystem, Impacts of Agriculture & Housing, Mining & Transportation. Environmental Impact Assessment, Sustainable Development.",
+        "hours": 3
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "Natural Resources\nIntroduction Water resources - Availability & Quality aspects, Water borne diseases, Fluoride problem in drinking water. Material Cycles - Carbon cycle and Nitrogen cycle.",
+        "hours": 3
+      },
+      {
+        "unit": "Unit - III",
+        "title": "",
+        "content": "Energy in Ecological System\nDifferent types of energy, Conventional sources & Non Conventional sources of energy. Solar energy, Hydro electric energy, Wind energy, Nuclear energy, Biomass & Biogas, Fossil Fuels, Hydrogen as an alternative energy.",
+        "hours": 3
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Environmental Pollution\nWater Pollution, Land Pollution, Air Pollution, Global Warming, Ozone layer depletion.",
+        "hours": 2
+      },
+      {
+        "unit": "Unit - V",
+        "title": "",
+        "content": "Current Environmental Issues & Environmental Protection\nEnvironmental Acts & Regulations, Role of Nongovernmental Organizations (NGOs). Introduction to GIS & Remote Sensing, Applications of GIS & Remote Sensing.",
+        "hours": 2
+      }
+    ],
+    "references": [
+      "P. Meenakshi, \"Elements of Environmental Science and Engineering\", Prentice Hall of India Private Limited, New Delhi, 2006.",
+      "Benny Joseph, \"Environmental Studies\", Tata McGraw - Hill Publishing Company Limited, 2010.",
+      "Raj Gopalan, \"Environmental Studies\", Oxford University press, New Delhi, 3rd Edition, 2016.",
+      "Kaushik and Kaushik, \"Perspectives in Environmental Studies\", New Age International Private Limited, 2005. D. L. Manjunath \"Environmental Studies\", Pearson, Noida, 2016."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UPYK509",
+    "title": "Physical Education and Yoga",
+    "courseCode": "22UPYK509",
+    "courseTitle": "Physical Education and Yoga",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-2) Audit",
+    "credits": 0,
+    "contactHours": 26,
+    "prerequisites": "None",
+    "clos": [
+      "The course focuses on overall development and importance of Physical Education & Yoga in day-to-day life."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Gaining the importance of Physical Education & yoga\n       Substantial: 12 | Moderate: - | Slight: 8, 9",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Understanding the benefits & preventive measures of health\n       Substantial: 12 | Moderate: 6 | Slight: 8, 9",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Gaining the knowledge of yoga\n       Substantial: 12 | Moderate: - | Slight: 8, 9",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Understanding the importance of Human Body conditioning & Sports training\n       Substantial: 12 | Moderate: - | Slight: 8, 9",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Get awareness of Modern technology in sports\n       Substantial: 12 | Moderate: 5 | Slight: 8, 9\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12\n- | - | - | - | 1 | 2 | - | 1 | 1 | - | - | 3",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "",
+        "content": "Introduction to Physical Education\nMeaning and importance, definition, components, benefits of physical education.",
+        "hours": 4
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "Health and Wellness, Anatomy and Physiology\nMeaning and importance, definition, components, benefits, health habits, basics of diseases and preventive measures, mental health, physical health, social health, spiritual health. Meaning and definition, first aid, injuries and preventions.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Introduction of Yoga\nOrigin and history of Yoga, meaning and definition, benefits, Importance prayer Suryanamaskara, Asana",
+        "content": "- Trikonasana, Ardha Chakrasana, Baddha konasana, Utkatasana. Pranayama:- Bhramari Pranayama, Kapalbhati Pranayama. Mudras:- Chinmaya mudra & Nasika mudra.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Sports Training\nMeaning and definitions, warming up, cooldown, methods of exercises, stretching, speed, endurance, flexibility, agility, Athletics, Netball, Kabaddi, Football, Tug of war, Throwball Rules and regulation of all games.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - V",
+        "title": "",
+        "content": "Modern Technology in Sports and Games\nMeaning and definitions, objectives, assisting umpires/ referees, hawk-eye technology, sports specific, computer software, technology in playfields, athletes clothing and equipment, graphics of sports and games, artificial intelligence.",
+        "hours": 5
+      }
+    ],
+    "references": [
+      "Petipus, et al., Athlete's Guide to Career Planning, Human Kinetics, 1997.",
+      "The Human Body in Health and Disease with Access 8th Edition 2023.",
+      "Anatomy and Physiology, Shri K.G. Nadgir College of Physical Education, Dharwad.",
+      "Health & Wellness, Shri K.G. Nadgir College of Physical Education, Dharwad.",
+      "Nagendra HR., The art and science of Pranayama, 2009.",
+      "Iyengar BKS., The illustrated Light on Yoga(English), 2005."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22UPYK607",
+    "title": "Physical Education and Yoga",
+    "courseCode": "22UPYK607",
+    "courseTitle": "Physical Education and Yoga",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-2) Audit",
+    "credits": 0,
+    "contactHours": 26,
+    "prerequisites": "None",
+    "clos": [
+      "The course focuses on overall development and important of Physical Education & Yoga day to day life."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Gaining the importance of Physical Education & yoga\n       Substantial: 12 | Moderate: - | Slight: 8, 9",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Understanding the benefits & preventive measures of health\n       Substantial: 12 | Moderate: 6 | Slight: 8, 9",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Gaining the knowledge of yoga\n       Substantial: 12 | Moderate: - | Slight: 8, 9",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Understanding the importance of Human Body conditioning & Sports training\n       Substantial: 12 | Moderate: - | Slight: 8, 9",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Get awareness of Modern technology in sports\n       Substantial: 12 | Moderate: - | Slight: 5, 8, 9\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12\n- | - | - | - | 1 | 2 | - | 1 | 1 | - | - | 3",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "",
+        "content": "Introduction to Physical Education\nMeaning and importance, definition, components, benefits of physical education.",
+        "hours": 4
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "Health and Wellness, Anatomy and Physiology\nMeaning and importance, definition, components, benefits, health habits, basics of diseases and preventive measures, mental health, physical health, social health, spiritual health, Meaning and definition, first aid, injuries and preventions.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Introduction of Yoga\nOrigin and history of Yoga, meaning and definition, benefits, importance prayer Suryanamaskara, Asana",
+        "content": "- Padahastasana, Ardha matsyendrasana, Halasana, Navasana. Pranayama:- Sitali Pranayama & Nadishodhana Pranayama. Mudras:- Prana mudra & Adhi mudra.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "",
+        "content": "Sports Training\nMeaning and definitions, warming up, cooldown, methods of exercises, stretching, speed, endurance, flexibility, agility, Athletics, Football, Badminton, Chess, Taekwondo, Rules and regulation of all games.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - V",
+        "title": "",
+        "content": "Modern Technology in Sports and Games\nMeaning and definitions, objectives, assisting umpires/ referees, hawk-eye technology, sports specific, computer software, technology in playfields, athletes clothing and equipment, graphics of sports and games, artificial intelligence.",
+        "hours": 5
+      }
+    ],
+    "references": [
+      "Petipus, et al., Athlete's Guide to Career Planning, Human Kinetics, 1997.",
+      "The Human Body in Health and Disease with Access 8th Edition 2023.",
+      "Anatomy and Physiology, Shri K.G. Nadgir College of Physical Education, Dharwad.",
+      "Health and Wellness, Shri K.G. Nadgir College of Physical Education, Dharwad.",
+      "Nagendra HR., The art and science of Pranayama, 2009.",
+      "Iyengar BKS., The illustrated Light on Yoga(English), 2005."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22URMK506",
+    "title": "Research Methodology and IPR",
+    "courseCode": "22URMK506",
+    "courseTitle": "Research Methodology and IPR",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(2-0-0) 2",
+    "credits": 2,
+    "contactHours": 26,
+    "prerequisites": "Design and Analysis of Engineering subjects related issues",
+    "clos": [
+      "The students are expected to learn about the need and types of research, problem formulation, literature review, measurement, scaling, data collection, testing of hypothesis, result interpretation and report writing. Also expected to learn about the importance of IPR and trade mark."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Formulate the research problem, carryout literature survey and decide the methodology.\n       Substantial: - | Moderate: 2 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Importance of Literature survey and need to identify gaps\n       Substantial: - | Moderate: 2 | Slight: 5",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Describe measurement and scaling and data collection & report writing\n       Substantial: - | Moderate: - | Slight: 3",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Basic concepts concerning IPR and copy rights\n       Substantial: - | Moderate: 4 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-5",
+        "text": "Explain the need for Trademark and IT act.\n       Substantial: - | Moderate: 5 | Slight: -\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12\n- | 2 | 1 | 2 | 1.5 | - | - | - | - | - | - | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "Research Methodology & Defining the Research Problem\nResearch Methodology",
+        "content": "Introduction, meaning of research, objectives of research, motivation in research, types of research, research approaches, significance of research, research methods versus methodology.\nDefining the Research Problem: Research problem, selecting the problem, necessity of defining the problem, technique involved in defining a problem, an illustration.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - II",
+        "title": "Reviewing the literature & Research Design\nReviewing the literature",
+        "content": "Importance of the literature review in research, How to review the literature, searching the existing literature, reviewing the selected literature and writing about the literature reviewed.\nResearch Design: Meaning of research design, need for research design, features of a good design, important concepts relating to research design.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - III",
+        "title": "Data Collection, Testing of Hypotheses, Interpretation and Report Writing\nData Collection",
+        "content": "Collection of primary data, observation method, interview method, collection of data through questionnaires.\nTesting of Hypotheses: What is a Hypothesis? Basic concepts concerning testing of hypotheses, procedure for hypothesis testing, flow diagram for hypothesis testing, measuring the power of a hypothesis test, tests of hypotheses.\nInterpretation and Report Writing: Meaning of interpretation, technique of interpretation, precaution in interpretation, significance of report writing.",
+        "hours": 6
+      },
+      {
+        "unit": "Unit - IV",
+        "title": "Intellectual Property Rights, Copyright, Patents\nMeaning and conception of IPR, competing, rationale for protection, international conventions, world court.\nCopy right",
+        "content": "Historical evolution of the law on copy right, meaning, content.\nPatents: Meaning of Patent, purpose and policy object of patent law, gains to inventor, application of patents, joint application, discovery and invention, patentable and non-patentable inventions.",
+        "hours": 5
+      },
+      {
+        "unit": "Unit - V",
+        "title": "Trademarks & The Information Technology Act\nTrademarks",
+        "content": "Definitions and conceptions of Trademark, advantages of registration, marks which are not registrable, known and well-known trademarks, application for registration and procedure for registration, procedure and certification of Trademarks.\nThe Information Technology Act: Definitions, certifying authority, meaning of compromise of digital signature, offences and penalties, applicability of IPRs, cybercrimes, adjudicating officer, violation, damages and penalties, Cyber regulation appellate tribunal, World Wide Web and domain names and cyber flying, Self-study.",
+        "hours": 5
+      }
+    ],
+    "references": [
+      "C.R. Kothari, Gaurav Garg, Research Methodology: Methods and Techniques, New Age International, 4th Edition, 2018.",
+      "Ranjit Kumar, Research Methodology a step-by-step guide for beginners, SAGE Publications, 3rd Edition, 2011.",
+      "Fink A, Conducting Research Literature Reviews: From the Internet to Paper, Sage Publications, 2009.",
+      "N. K. Acharya, Text book on Intellectual Property Rights, 4th Edition, Asia Law House, Hyderabad."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22USSK508",
+    "title": "Soft skills - I",
+    "courseCode": "22USSK508",
+    "courseTitle": "Soft skills - I",
+    "semester": 5,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-2) Audit",
+    "credits": 0,
+    "contactHours": 26,
+    "prerequisites": "Basic English communication",
+    "clos": [
+      "This is included with the objectives of improving the communication skills, proficiency in English language and aptitude ability of the student to enhance the employability."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Explain the significance of communication in the profession.\n       Substantial: - | Moderate: 10 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Use the English language with proficiency\n       Substantial: - | Moderate: 10 | Slight: 12",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Solve Aptitude related problems\n       Substantial: - | Moderate: 9 | Slight: 12",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Demonstrate the competency in the placement activities.\n       Substantial: - | Moderate: 9 | Slight: -\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n- | - | - | - | - | - | - | - | 2.0 | 2.0 | - | 1.0 | - | - | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "",
+        "content": "Quantitative Aptitude & Reasoning\nNumber System, Linear Equations + Assessment Test ▪ HCF and LCM, Ratios & Proportions + Assessment Test ▪ Percentage, Profit & Loss + Assessment Test ▪ Time, Work & Distance + Assessment Test ▪ Simple and compound Interest, Averages and Mixtures + Assessment Test ▪ Permutations, Probability + Assessment Test ▪ Data analysis.",
+        "hours": 14
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "Logical Reasoning & Verbal Ability\nCryptarithmetic ▪ Analytical Puzzles ▪ Classification Puzzles ▪ Mathematical Puzzles ▪ Human Relations ▪ Directional tests ▪ Coding and decoding ▪ Series completion - Verbal and Non-verbal ▪ Questions from recent recruitment tests.",
+        "hours": 12
+      }
+    ],
+    "references": [
+      "R.S. Aggarwal, \"Quantitative Aptitude for Competitive Examinations\", S. Chand.",
+      "R.S. Aggarwal, \"A Modern Approach to Verbal & Non-Verbal Reasoning\", S. Chand.",
+      "Evaluation",
+      "Both the internal and external resource persons shall be engaged in imparting the related knowledge and shall have only CIE as the evaluation component. There shall be one test conducted at the end for 25 marks in Aptitude testing and there shall be one presentation by the student for 25 marks or any other suitable testing components. The arrangement for CIE evaluation is to be done by the department and maintain the relevant documents."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  },
+  {
+    "code": "22USSK606",
+    "title": "Soft Skills –II",
+    "courseCode": "22USSK606",
+    "courseTitle": "Soft Skills –II",
+    "semester": 6,
+    "department": "cse",
+    "departmentName": "Computer Science & Engineering",
+    "category": "ug",
+    "scheme": "2022 Scheme",
+    "schemeId": "2022",
+    "ltp": "(0-0-2) Audit",
+    "credits": 0,
+    "contactHours": 26,
+    "prerequisites": "Proficiency in English communication and Soft Skills-I",
+    "clos": [
+      "This is included with the objectives of improving the communication skills, proficiency in English language and aptitude ability of the student to enhance the employability."
+    ],
+    "cos": [
+      {
+        "id": "CO-1",
+        "text": "Demonstrate the skill in sentence completion and faster reading of passages\n       Substantial: - | Moderate: 10 | Slight: -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-2",
+        "text": "Use the English language with proficiency\n       Substantial: - | Moderate: 10 | Slight: 12",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-3",
+        "text": "Demonstrate the capability of interview facing ability\n       Substantial: - | Moderate: 9 | Slight: 12",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      },
+      {
+        "id": "CO-4",
+        "text": "Demonstrate the competency in the placement activities.\n       Substantial: - | Moderate: 9 | Slight: -\n\nPOs/PSOs Mapping Level\nPO1 | PO2 | PO3 | PO4 | PO5 | PO6 | PO7 | PO8 | PO9 | PO10 | PO11 | PO12 | PSO1 | PSO2 | PSO3\n- | - | - | - | - | - | - | - | 2.0 | 2.0 | - | 1.0 | - | - | -",
+        "substantial": "-",
+        "moderate": "-",
+        "slight": "-"
+      }
+    ],
+    "poPsoMapping": {
+      "1": "-",
+      "2": "-",
+      "3": "-",
+      "4": "-",
+      "5": "-",
+      "6": "-",
+      "7": "-",
+      "8": "-",
+      "9": "-",
+      "10": "-",
+      "11": "-",
+      "12": "-",
+      "13": "-",
+      "14": "-",
+      "15": "-",
+      "16": "-"
+    },
+    "units": [
+      {
+        "unit": "Unit - I",
+        "title": "",
+        "content": "Verbal Ability & Reading Comprehension\nVocabulary ▪ Formatting and feeding correct structures ▪ Synonyms and Antonyms ▪ Analogies ▪ Sentence Completion ▪ Error Detection and Correction ▪ Faster reading of Passages ▪ Essays ▪ Carryover plan - Dictionary Usage.",
+        "hours": 10
+      },
+      {
+        "unit": "Unit - II",
+        "title": "",
+        "content": "Group Discussion Techniques\nUnderstanding Discussions ▪ Parameters measured in GDs ▪ Video Analysis of GDs ▪ Knowledge base and Ideas ▪ Taking the initiative ▪ Introduction and Conclusion.",
+        "hours": 6
+      },
+      {
+        "unit": "Unit - III",
+        "title": "",
+        "content": "Personal Interview Skills & Etiquette\nMost common personal interview questions ▪ What companies expect ▪ Showing Commitment and Learning Ability ▪ Handling difficult questions ▪ Understanding interviewer psychology ▪ Situation Reaction and Presence of Mind ▪ Dressing right ▪ Interview etiquette.",
+        "hours": 10
+      }
+    ],
+    "references": [
+      "Edgar Thorpe, \"Winning at Interviews\", Pearson Education.",
+      "Professional communication and interview skills manuals.",
+      "Evaluation",
+      "Both the internal and external resource persons shall be engaged in imparting the related knowledge and shall have only CIE as the evaluation component. There shall be one test conducted at the end for 25 marks in Aptitude testing and there shall be one presentation by the student for 25 marks or any other suitable testing components."
+    ],
+    "ctaIntro": "",
+    "ctaList": [],
+    "ctaNotes": "",
+    "ctaAssignments": "",
+    "status": "approved_by_hod"
+  }
+]

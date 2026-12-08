@@ -6,7 +6,7 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true },
     department: { type: String, trim: true, default: '' },
-    role: { type: String, enum: ['faculty', 'admin'], default: 'faculty' },
+    role: { type: String, enum: ['faculty', 'hod', 'admin'], default: 'faculty' },
     status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
     termsAccepted: { type: Boolean, default: false },
     emailDeliveryStatus: {
