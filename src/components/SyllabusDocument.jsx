@@ -484,7 +484,7 @@ export default function SyllabusDocument({
   const setUnit = (i, field, value) =>
     change((c) => ({ ...c, units: c.units.map((u, idx) => (idx === i ? { ...u, [field]: value } : u)) }));
   const setItem = (key, i, value) =>
-    change((c) => ({ ...c, [key]: (c[key] || []).map((x, idx) => (idx === i ? value : x)) }));
+    change((c) => ({ ...c, [key]: c[key].map((x, idx) => (idx === i ? value : x)) }));
 
   const clos = editable ? course.clos || [] : (course.clos || []).filter(Boolean);
   const refs = editable ? course.references || [] : (course.references || []).filter(Boolean);
@@ -799,7 +799,6 @@ export default function SyllabusDocument({
                     richText
                     value={formatOutcomeText(co.text)}
                     fallback="—"
-                    rich
                     placeholder="Course outcome"
                     onCommit={(v) => setCo(idx, 'text', v)}
                   />

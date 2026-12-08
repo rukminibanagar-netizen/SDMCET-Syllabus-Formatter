@@ -22,8 +22,7 @@ app.use(
     origin: (origin, callback) => callback(null, !origin || allowedOrigins.includes(origin)),
   })
 );
-// A full syllabus can be a few hundred KB, so allow bigger request bodies than the 100 KB default
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json());
 
 app.get('/', (req, res) => res.send('SDMCET Syllabus Formatter API is running.'));
 app.get('/api/health', (req, res) => res.json({ ok: true }));

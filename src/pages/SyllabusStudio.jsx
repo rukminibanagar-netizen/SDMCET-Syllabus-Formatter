@@ -7,10 +7,9 @@ import {
   createBlankSyllabus,
   parseRawSyllabusText,
   calculatePoPsoAverages,
-  semesterShort,
+  semesterLabel,
   yearLabel,
 } from '../services/syllabusParser';
-import { extractTextFromPDF, extractTextFromTxt } from '../services/pdfExtractor';
 import SyllabusEditor from '../components/SyllabusEditor';
 import SyllabusDocument from '../components/SyllabusDocument';
 import {
@@ -36,10 +35,27 @@ import {
   detectCourseCodeFromFilename,
 } from '../constants/schemeConfigs';
 
+// Drafts are kept in this browser so a refresh does not lose work.
+const loadDraft = (key) => {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+const saveDraft = (key, value) => {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* storage full or blocked: editing still works, it just will not persist */
+  }
+};
+
 function NotFound({ message }) {
   return (
     <div className="max-w-xl mx-auto bg-slate-900/85 backdrop-blur-xl border border-white/20 rounded-3xl p-8 text-white shadow-2xl">
-      <h1 className="text-xl font-bold">Could not open this syllabus</h1>
+      <h1 className="text-xl font-bold">Selection not found</h1>
       <p className="text-sm text-slate-300 mt-1">{message}</p>
       <Link to="/home" className="inline-flex items-center gap-2 mt-6 text-sm font-semibold text-orange-400 hover:underline">
         <ArrowLeft className="w-4 h-4" /> Back to home
@@ -70,9 +86,8 @@ function Studio({
   const makeBlank = () => {
     const base = createBlankSyllabus({
       department: currentDept.name,
-      semester: semesterShort(sem),
+      semester: semesterLabel(sem, currentDept.degree),
       scheme: scheme.label,
-      schemeId: scheme.id,
     });
     return is2026 ? createBlankSyllabus2026(base) : base;
   };
@@ -272,7 +287,6 @@ function Studio({
 
   const flash = (msg, ms = 3500) => {
     setFeedback(msg);
-    setFeedbackType(type);
     clearTimeout(feedbackTimer.current);
     feedbackTimer.current = setTimeout(() => setFeedback(''), ms);
   };
@@ -476,7 +490,7 @@ function Studio({
     expectedTitle: lockedAssignment?.courseTitle || course?.title || '',
   });
 
-  // ---- Parse pasted text and jump to preview ----
+  // Ingestion from pasted text
   const handleTextParse = () => {
     if (isReadOnly || (user?.role === 'faculty' && submissionStatus === 'approved_by_hod')) {
       return;
@@ -530,7 +544,7 @@ function Studio({
       return;
     }
     const file = e.target.files && e.target.files[0];
-    e.target.value = ''; // allow re-selecting the same file
+    e.target.value = '';
     if (!file) return;
 
     if (/\.(txt|md)$/i.test(file.name)) {
@@ -576,12 +590,12 @@ function Studio({
 
     setImportError('');
     flash(
-      `"${file.name}" is not a supported format. Use PDF, TXT, or paste text directly.`,
-      'error',
+      `Reading "${file.name}" is not available yet. Open the file, copy its text and paste it into Option A.`,
       6000
     );
   };
 
+  // Reset all fields
   const handleReset = () => {
     if (window.confirm('Clear all fields and start a fresh blank syllabus?')) {
       setCourseLocked(
@@ -595,6 +609,7 @@ function Studio({
     }
   };
 
+  // The print layout only shows the formatted syllabus, so open the preview first
   const handlePrint = () => {
     setActiveTab('preview');
     const prevTitle = document.title;
@@ -611,13 +626,6 @@ function Studio({
   const tabClass = (tab) =>
     `px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all ${activeTab === tab ? 'bg-white text-orange-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'
     }`;
-
-  // Feedback colour
-  const feedbackColours = {
-    success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
-    error:   'bg-red-50 border-red-200 text-red-800',
-    info:    'bg-sky-50 border-sky-200 text-sky-900',
-  };
 
   return (
     <div className="space-y-6 pb-20">
@@ -683,6 +691,7 @@ function Studio({
           </div>
         </div>
 
+        {/* View Mode Controls */}
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto justify-end">
           <div className="flex bg-slate-100 p-1.5 rounded-2xl">
             <button
@@ -795,8 +804,8 @@ function Studio({
       )}
 
       {feedback && (
-        <div className={`p-3.5 border rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print ${feedbackColours[feedbackType] || feedbackColours.info}`}>
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+        <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{feedback}</span>
         </div>
       )}
@@ -828,8 +837,8 @@ function Studio({
           <div>
             <h3 className="text-lg font-extrabold text-slate-900">Import Raw Syllabus from Text, PDF, or Photo</h3>
             <p className="text-xs text-slate-500 mt-1">
-              Paste or upload your syllabus in <strong>any format</strong> — the engine handles varying
-              spacing, different labels, and multiple styles automatically.
+              Paste unformatted notes or syllabus documents. The engine will extract all parameters and populate the
+              authoring form automatically.
             </p>
           </div>
 
@@ -859,25 +868,46 @@ function Studio({
                 onClick={handleTextParse}
                 className="mt-2 px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold rounded-xl shadow cursor-pointer"
               >
-                {extracting ? 'Extracting…' : 'Choose PDF / TXT'}
-              </label>
+                Extract and Populate Fields
+              </button>
             </div>
 
-            {/* Option C: Image (manual step — OCR not in browser) */}
-            <div className="border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center space-y-3">
-              <Image className="w-8 h-8 text-slate-400 mx-auto" />
-              <div className="text-xs font-bold text-slate-700">Option C: Scanned Image / Photo</div>
-              <p className="text-[11px] text-slate-400">
-                Open the image in Google Lens or Word, copy the recognised text, then paste it into Option A above.
-              </p>
-              <a
-                href="https://lens.google.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-block px-4 py-2 bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold rounded-xl cursor-pointer transition-colors"
-              >
-                Open Google Lens ↗
-              </a>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
+              <div className="border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center space-y-3">
+                <Upload className="w-8 h-8 text-slate-400 mx-auto" />
+                <div className="text-xs font-bold text-slate-700">Option B: Upload PDF/DOCX</div>
+                <input
+                  type="file"
+                  id="pdf-doc-input"
+                  accept=".pdf,.docx,.doc,.txt"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+                <label
+                  htmlFor="pdf-doc-input"
+                  className="inline-block px-4 py-2 bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold rounded-xl cursor-pointer"
+                >
+                  Choose Document
+                </label>
+              </div>
+
+              <div className="border-2 border-dashed border-slate-200 rounded-2xl p-6 text-center space-y-3">
+                <Image className="w-8 h-8 text-slate-400 mx-auto" />
+                <div className="text-xs font-bold text-slate-700">Option C: Upload Photo/Scan</div>
+                <input
+                  type="file"
+                  id="img-doc-input"
+                  accept="image/*"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+                <label
+                  htmlFor="img-doc-input"
+                  className="inline-block px-4 py-2 bg-slate-900 hover:bg-orange-600 text-white text-xs font-bold rounded-xl cursor-pointer"
+                >
+                  Choose Image
+                </label>
+              </div>
             </div>
           </div>
         </div>
@@ -1078,12 +1108,13 @@ export default function SyllabusStudio() {
       : '';
   const storageKey = `syllabus-draft:${user?.id || 'anon'}:${type}:${deptId}:${semNum}:${schemeId}:${effectiveCourseId}${codeSuffix}`;
 
+  // key remounts the studio (and its draft) whenever the selection changes
   return (
     <Studio
       key={`${storageKey}:${effectiveCourseId}`}
       type={type}
       currentDept={currentDept}
-      sem={record.sem}
+      sem={semNum}
       scheme={scheme}
       courseId={effectiveCourseId}
       readOnlyMode={readOnlyMode}

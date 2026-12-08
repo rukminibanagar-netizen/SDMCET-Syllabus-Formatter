@@ -11,7 +11,6 @@ import Terms from './pages/Terms';
 import Home from './pages/Home';
 import UGCourses from './pages/UGCourses';
 import PGCourses from './pages/PGCourses';
-import CourseList from './pages/CourseList';
 import SyllabusStudio from './pages/SyllabusStudio';
 import SchemeCourses from './pages/SchemeCourses';
 import AdminApprovals from './pages/AdminApprovals';
