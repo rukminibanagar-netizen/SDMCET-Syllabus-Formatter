@@ -31,6 +31,8 @@ import {
   applyAssignmentPrescriptions,
   mergeImportedSyllabusContent,
   normalizeImportTextForParser,
+  validateImportedSubject,
+  detectCourseCodeFromFilename,
 } from '../constants/schemeConfigs';
 
 // Drafts are kept in this browser so a refresh does not lose work.
@@ -134,6 +136,7 @@ function Studio({
   const [hodPreviewSaving, setHodPreviewSaving] = useState(false);
   const [hodPreviewError, setHodPreviewError] = useState('');
   const [importWarning, setImportWarning] = useState('');
+  const [importError, setImportError] = useState('');
   const [facultyAssignments, setFacultyAssignments] = useState([]);
   const [loadedSubmissionCode, setLoadedSubmissionCode] = useState('');
   const [lockedAssignment, setLockedAssignment] = useState(null);
@@ -501,16 +504,38 @@ function Studio({
     currentDept;
   const footerLeft = `${yearLabel({ category: type, sem, dept: footerDept })}: 2026-27`;
 
+  const getImportSubjectExpectation = () => ({
+    expectedCode:
+      lockedAssignment?.courseCode ||
+      assignedCodeParam ||
+      (isRealSubmission ? loadedSubmissionCode || course?.code : ''),
+    expectedTitle: lockedAssignment?.courseTitle || course?.title || '',
+    branchVariants: lockedAssignment?.branchVariants || [],
+    isCommon: Boolean(lockedAssignment?.isCommon || isCommonBshSubject),
+  });
+
   // Ingestion from pasted text
   const handleTextParse = () => {
     if (isReadOnly || (user?.role === 'faculty' && submissionStatus === 'approved_by_hod')) {
       return;
     }
     if (!rawText.trim()) {
-      alert('Please paste the faculty syllabus text first.');
+      setImportError('Please paste the faculty syllabus text first.');
       return;
     }
     const parsed = parseRawSyllabusText(normalizeImportTextForParser(rawText), makeBlank());
+    const check = validateImportedSubject({
+      rawText,
+      parsedCourse: parsed,
+      ...getImportSubjectExpectation(),
+    });
+    if (!check.valid) {
+      setImportError(check.errorMessage);
+      setImportWarning('');
+      setFeedback('');
+      return;
+    }
+
     parsed.poPsoMapping = is2026
       ? calculatePoAverages2026(parsed.cos)
       : calculatePoPsoAverages(parsed.cos);
@@ -523,6 +548,7 @@ function Studio({
       lockedAssignment,
     });
 
+    setImportError('');
     setImportWarning(
       schemeValuesDiffer
         ? 'Document values differ from the HOD-assigned scheme. Scheme values were retained.'
@@ -537,6 +563,10 @@ function Studio({
   // Plain-text files are read into the paste box. PDF / Word / images cannot be read yet,
   // so we say so instead of filling the form with made-up values.
   const handleFileUpload = (e) => {
+    if (isReadOnly || (user?.role === 'faculty' && submissionStatus === 'approved_by_hod')) {
+      e.target.value = '';
+      return;
+    }
     const file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file) return;
@@ -544,7 +574,22 @@ function Studio({
     if (/\.(txt|md)$/i.test(file.name)) {
       const reader = new FileReader();
       reader.onload = () => {
-        setRawText(String(reader.result || ''));
+        const fileText = String(reader.result || '');
+        const parsed = parseRawSyllabusText(normalizeImportTextForParser(fileText), makeBlank());
+        const check = validateImportedSubject({
+          rawText: fileText,
+          parsedCourse: parsed,
+          filename: file.name,
+          ...getImportSubjectExpectation(),
+        });
+        if (!check.valid) {
+          setImportError(check.errorMessage);
+          setImportWarning('');
+          setFeedback('');
+          return;
+        }
+        setImportError('');
+        setRawText(fileText);
         flash(`"${file.name}" loaded into the text box. Click "Extract and Populate Fields".`);
       };
       reader.onerror = () => flash('Could not read that file.');
@@ -552,6 +597,22 @@ function Studio({
       return;
     }
 
+    const fileCode = detectCourseCodeFromFilename(file.name);
+    if (fileCode) {
+      const check = validateImportedSubject({
+        rawText: '',
+        filename: file.name,
+        ...getImportSubjectExpectation(),
+      });
+      if (!check.valid) {
+        setImportError(check.errorMessage);
+        setImportWarning('');
+        setFeedback('');
+        return;
+      }
+    }
+
+    setImportError('');
     flash(
       `Reading "${file.name}" is not available yet. Open the file, copy its text and paste it into Option A.`,
       6000
@@ -567,6 +628,7 @@ function Studio({
           : makeBlank()
       );
       setImportWarning('');
+      setImportError('');
       setRawText('');
     }
   };
@@ -828,6 +890,13 @@ function Studio({
         </div>
       )}
 
+      {importError && (
+        <div className="p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{importError}</span>
+        </div>
+      )}
+
       {importWarning && (
         <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
@@ -862,9 +931,18 @@ function Studio({
                 rows="8"
                 placeholder={`Paste syllabus details here...\n\nExample:\nCourse Code: 22UCSC300\nCourse Title: Data Structures and Applications\nContact Hours: 52\nPrerequisites: C Programming\nCLO: Understanding stack and queue data structures.\n...`}
                 value={rawText}
-                onChange={(e) => setRawText(e.target.value)}
+                onChange={(e) => {
+                  setRawText(e.target.value);
+                  if (importError) setImportError('');
+                }}
                 className="w-full p-4 bg-slate-50 border border-slate-200 rounded-2xl text-xs font-mono"
               />
+              {importError && (
+                <div className="mt-2 p-3.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs flex items-center gap-2 shadow-xs">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{importError}</span>
+                </div>
+              )}
               <button
                 type="button"
                 onClick={handleTextParse}

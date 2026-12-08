@@ -578,3 +578,157 @@ export function mergeImportedSyllabusContent({
 
   return { course: merged, schemeValuesDiffer };
 }
+
+const COURSE_CODE_INLINE_REGEX = /(?:^|[^A-Z0-9])(\d{2}[A-Z]{2,6}\d{1,4}[A-Z]?(?:-[A-Z0-9]{2,8})?)(?=$|[^A-Z0-9])/i;
+
+function isValidCourseCodeToken(token) {
+  const s = String(token || '').trim().toUpperCase();
+  if (!/^[0-9A-Z]{5,14}(?:-[0-9A-Z]{2,8})?$/.test(s)) return false;
+  return /[A-Z]/.test(s) && /\d/.test(s);
+}
+
+function cleanDetectedTitle(raw) {
+  return String(raw || '')
+    .replace(/\|.*$/, '')
+    .replace(/\(\s*\d+\s*[-:]\s*\d+\s*[-:]\s*\d+(?:\s*[-:]\s*\d+)?\s*\).*$/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function detectCourseCodeFromFilename(filename) {
+  const name = String(filename || '').replace(/\.[^.]+$/, '').replace(/_/g, ' ');
+  const match = name.match(COURSE_CODE_INLINE_REGEX);
+  return match && isValidCourseCodeToken(match[1]) ? match[1].toUpperCase() : '';
+}
+
+export function detectImportedSubjectIdentity(rawText) {
+  const text = String(rawText || '');
+  let detectedCode = '';
+  let detectedTitle = '';
+
+  const labeledCodeMatch = text.match(
+    /(?:^|\n)[ \t]*(?:Course|Subject)?[ \t]*Code[ \t]*[:=\-–]?[ \t]*([0-9A-Z]{5,14}(?:-[0-9A-Z]{2,8})?)/im
+  );
+  if (labeledCodeMatch && isValidCourseCodeToken(labeledCodeMatch[1])) {
+    detectedCode = labeledCodeMatch[1].trim().toUpperCase();
+  }
+
+  const labeledTitleMatch = text.match(
+    /(?:^|\n)[ \t]*(?:Course\s+Title|Subject\s+Title|Subject\s+Name|Course\s+Name|Subject|Title)[ \t]*[:=\-–][ \t]*([^\n\r]+)/im
+  );
+  if (labeledTitleMatch) {
+    detectedTitle = cleanDetectedTitle(labeledTitleMatch[1]);
+  }
+
+  if (!detectedCode) {
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    for (let i = 0; i < Math.min(lines.length, 15); i++) {
+      const line = lines[i];
+      if (
+        /^(?:unit|module|co[\s-]?\d|course\s+learning|course\s+outcomes|pre-?requisites?|text\s*books?|references?)/i.test(
+          line
+        )
+      ) {
+        break;
+      }
+      if (/^(?:academic\s+year|sdmcet\s*:)/i.test(line)) {
+        continue;
+      }
+      const m = line.match(COURSE_CODE_INLINE_REGEX);
+      if (m && isValidCourseCodeToken(m[1])) {
+        detectedCode = m[1].trim().toUpperCase();
+        if (!detectedTitle) {
+          const afterCode = line
+            .slice((m.index || 0) + m[0].length)
+            .replace(/^[\s|\-–:]+/, '');
+          const candidateTitle = cleanDetectedTitle(afterCode);
+          if (candidateTitle && candidateTitle.length >= 3) {
+            detectedTitle = candidateTitle;
+          }
+        }
+        break;
+      }
+    }
+  }
+
+  return {
+    code: detectedCode,
+    title: detectedTitle,
+  };
+}
+
+export function validateImportedSubject({
+  rawText = '',
+  parsedCourse = null,
+  expectedCode = '',
+  expectedTitle = '',
+  branchVariants = [],
+  isCommon = false,
+  filename = '',
+} = {}) {
+  const norm = (s) => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
+  const cleanExpectedCode = String(expectedCode || '').trim().toUpperCase();
+  if (!cleanExpectedCode) {
+    return { valid: true, reason: '', detectedCode: '', detectedTitle: '', errorMessage: '' };
+  }
+
+  const expectedLabel = expectedTitle
+    ? `${cleanExpectedCode} \u2013 ${String(expectedTitle).trim()}`
+    : cleanExpectedCode;
+
+  const { code: textCode, title: docTitle } = detectImportedSubjectIdentity(
+    rawText,
+    parsedCourse
+  );
+  const fileCode = detectCourseCodeFromFilename(filename);
+  const detectedCode = textCode || fileCode;
+
+  if (!detectedCode) {
+    const titleHint = docTitle ? ` (detected title: "${docTitle}")` : '';
+    return {
+      valid: false,
+      reason: 'missing_code',
+      detectedCode: '',
+      detectedTitle: docTitle,
+      errorMessage: `No detectable Course Code was found in this document${titleHint}. Your assigned subject is ${expectedLabel}. Please include the matching Course Code (e.g., Course Code: ${cleanExpectedCode}) and try again.`,
+    };
+  }
+
+  const allowedCodes = new Set([norm(cleanExpectedCode)]);
+  if (isCommon && Array.isArray(branchVariants)) {
+    branchVariants.forEach((v) => {
+      if (v?.courseCode) allowedCodes.add(norm(v.courseCode));
+    });
+    const baseExpected = norm(cleanExpectedCode).split('-')[0];
+    if (baseExpected) allowedCodes.add(baseExpected);
+  }
+
+  const normDetected = norm(detectedCode);
+  const matchesAllowed =
+    allowedCodes.has(normDetected) ||
+    (isCommon && allowedCodes.has(normDetected.split('-')[0]));
+
+  if (!matchesAllowed) {
+    const detectedLabel = docTitle
+      ? `${detectedCode} \u2013 ${docTitle}`
+      : detectedCode;
+    return {
+      valid: false,
+      reason: 'mismatch',
+      detectedCode,
+      detectedTitle: docTitle,
+      errorMessage: `This document belongs to ${detectedLabel}, but your assigned subject is ${expectedLabel}. Please upload the correct document.`,
+    };
+  }
+
+  return {
+    valid: true,
+    reason: '',
+    detectedCode,
+    detectedTitle: docTitle,
+    errorMessage: '',
+  };
+}
