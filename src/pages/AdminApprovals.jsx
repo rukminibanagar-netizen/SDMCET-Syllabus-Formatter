@@ -32,17 +32,17 @@ export function formatBookSemesterLabel(book) {
   }
   const fromArray = Array.isArray(book.semesters)
     ? Array.from(
-        new Set(book.semesters.map(Number).filter((n) => Number.isInteger(n) && n > 0))
-      ).sort((a, b) => a - b)
+      new Set(book.semesters.map(Number).filter((n) => Number.isInteger(n) && n > 0))
+    ).sort((a, b) => a - b)
     : [];
   const fromCourses = Array.isArray(book.mergedSyllabusData)
     ? Array.from(
-        new Set(
-          book.mergedSyllabusData
-            .map((c) => Number(c?.semester))
-            .filter((n) => Number.isInteger(n) && n > 0)
-        )
-      ).sort((a, b) => a - b)
+      new Set(
+        book.mergedSyllabusData
+          .map((c) => Number(c?.semester))
+          .filter((n) => Number.isInteger(n) && n > 0)
+      )
+    ).sort((a, b) => a - b)
     : [];
   const sems = fromArray.length > 0 ? fromArray : fromCourses;
   if (sems.length === 1) {
@@ -428,11 +428,10 @@ export default function AdminApprovals() {
             <button
               type="button"
               onClick={() => setActiveTab('pending')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'pending'
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === 'pending'
                   ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/30'
                   : 'bg-white/5 hover:bg-white/10 text-slate-300'
-              }`}
+                }`}
             >
               <Clock className="w-4 h-4" />
               <span>Pending HOD Requests ({pendingUsers.length})</span>
@@ -441,11 +440,10 @@ export default function AdminApprovals() {
             <button
               type="button"
               onClick={() => setActiveTab('approved')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'approved'
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === 'approved'
                   ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/30'
                   : 'bg-white/5 hover:bg-white/10 text-slate-300'
-              }`}
+                }`}
             >
               <UserCheck className="w-4 h-4" />
               <span>Approved HODs ({approvedUsers.length})</span>
@@ -454,11 +452,10 @@ export default function AdminApprovals() {
             <button
               type="button"
               onClick={() => setActiveTab('syllabi')}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'syllabi'
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${activeTab === 'syllabi'
                   ? 'bg-orange-500 text-white shadow-lg shadow-orange-500/30'
                   : 'bg-white/5 hover:bg-white/10 text-slate-300'
-              }`}
+                }`}
             >
               <BookOpen className="w-4 h-4" />
               <span>Department Syllabus Approvals ({departmentBooks.length})</span>
@@ -576,11 +573,10 @@ export default function AdminApprovals() {
                               Active / Approved
                             </span>
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                u.role === 'hod'
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${u.role === 'hod'
                                   ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                                   : 'bg-blue-500/20 text-blue-300 border border-blue-500/40'
-                              }`}
+                                }`}
                             >
                               {u.role === 'hod' ? 'Head of Dept (HOD)' : 'Faculty'}
                             </span>
@@ -729,17 +725,19 @@ export default function AdminApprovals() {
                             </span>
                           )}
 
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSelectedBook(book);
-                              setAdminRemarks(book.adminRemarks || '');
-                            }}
-                            className="px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white flex items-center gap-1.5 shadow transition-all cursor-pointer"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            <span>Inspect & Review</span>
-                          </button>
+                          {book.status !== 'approved_by_admin' && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedBook(book);
+                                setAdminRemarks(book.adminRemarks || '');
+                              }}
+                              className="px-4 py-2 rounded-xl text-xs font-bold bg-orange-500 hover:bg-orange-600 text-white flex items-center gap-1.5 shadow transition-all cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Inspect & Review</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleDeleteBook(book)}
