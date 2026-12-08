@@ -12,7 +12,7 @@ export default function PublishedBooks() {
 
   const [category, setCategory] = useState('ug');
   const [selectedDeptId, setSelectedDeptId] = useState('cse');
-  const [selectedSem, setSelectedSem] = useState(5);
+  const [selectedYear, setSelectedYear] = useState(3);
   const [selectedScheme, setSelectedScheme] = useState(SCHEMES[0]?.id || '2022');
 
   const [book, setBook] = useState(null);
@@ -20,7 +20,7 @@ export default function PublishedBooks() {
   const [error, setError] = useState('');
 
   const departments = category === 'pg' ? PG_DEPARTMENTS : UG_DEPARTMENTS;
-  const maxSemester = SEMESTER_COUNT[category] || 8;
+  const maxYear = Math.ceil((SEMESTER_COUNT[category] || 8) / 2);
   const currentDept = departments.find((d) => d.id === selectedDeptId) || departments[0];
 
   const fetchPublishedBook = async () => {
@@ -30,7 +30,7 @@ export default function PublishedBooks() {
       const params = new URLSearchParams({
         category,
         department: selectedDeptId,
-        semester: String(selectedSem),
+        year: String(selectedYear),
         schemeId: selectedScheme,
       });
       const res = await fetch(
@@ -57,7 +57,7 @@ export default function PublishedBooks() {
 
   useEffect(() => {
     fetchPublishedBook();
-  }, [category, selectedDeptId, selectedSem, selectedScheme]);
+  }, [category, selectedDeptId, selectedYear, selectedScheme]);
 
   return (
     <div className="space-y-6 pb-20">
@@ -70,7 +70,7 @@ export default function PublishedBooks() {
               <span>Officially Published Syllabus Books</span>
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Browse, view, and print approved SDMCET Board of Studies curriculum books across all departments and semesters.
+              Browse, view, and print approved SDMCET Board of Studies year-wise curriculum books across all departments.
             </p>
           </div>
 
@@ -107,8 +107,9 @@ export default function PublishedBooks() {
                 onClick={() => {
                   setCategory('pg');
                   setSelectedDeptId(PG_DEPARTMENTS[0].id);
-                  if (selectedSem > SEMESTER_COUNT.pg) {
-                    setSelectedSem(1);
+                  const maxPgYear = Math.ceil((SEMESTER_COUNT.pg || 4) / 2);
+                  if (selectedYear > maxPgYear) {
+                    setSelectedYear(1);
                   }
                 }}
                 className={`flex-1 py-1.5 rounded-lg font-bold transition-all ${
@@ -136,17 +137,17 @@ export default function PublishedBooks() {
             </select>
           </div>
 
-          {/* 3. Semester */}
+          {/* 3. Year (Year-wise syllabus copies only) */}
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">Semester</label>
+            <label className="block text-[11px] font-bold text-slate-600 mb-1">Year</label>
             <select
-              value={selectedSem}
-              onChange={(e) => setSelectedSem(Number(e.target.value))}
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(Number(e.target.value))}
               className="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-500"
             >
-              {Array.from({ length: maxSemester }, (_, idx) => idx + 1).map((s) => (
-                <option key={s} value={s}>
-                  Semester {s}
+              {Array.from({ length: maxYear }, (_, idx) => idx + 1).map((yr) => (
+                <option key={yr} value={yr}>
+                  Year {yr} (Sem {yr * 2 - 1} &amp; {yr * 2})
                 </option>
               ))}
             </select>
@@ -186,7 +187,7 @@ export default function PublishedBooks() {
           book={book}
           myDept={currentDept}
           preContent={book.preContent}
-          selectedYear={Math.ceil(selectedSem / 2)}
+          selectedYear={selectedYear}
         />
       ) : (
         <div className="no-print bg-white rounded-3xl border border-slate-200 p-12 text-center text-xs text-slate-500 space-y-3 max-w-2xl mx-auto shadow-sm">
@@ -195,7 +196,7 @@ export default function PublishedBooks() {
             No Published Syllabus Book Found
           </h3>
           <p className="max-w-md mx-auto leading-relaxed">
-            The official curriculum book for <strong>{currentDept?.name}</strong> Semester {selectedSem} ({selectedScheme} Scheme) has not been approved and published by the administrator yet.
+            The official year-wise curriculum book for <strong>{currentDept?.name}</strong> Year {selectedYear} (Sem {selectedYear * 2 - 1} &amp; {selectedYear * 2}) ({selectedScheme} Scheme) has not been approved and published by the administrator yet.
           </p>
           <div className="pt-2 text-[11px] text-slate-400">
             Once the respective Department HOD compiles the submissions and the Institutional Administrator approves them, the complete syllabus book will appear here.

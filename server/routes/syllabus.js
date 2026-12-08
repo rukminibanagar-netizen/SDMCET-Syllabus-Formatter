@@ -2287,6 +2287,38 @@ router.delete('/admin/books/:id', requireAuth, requireAdmin, async (req, res) =>
 // GENERAL / PUBLISHED VIEW
 // -------------------------------------------------------------
 
+function isYearWiseBook(book) {
+  if (!book) return false;
+  if (Boolean(book.isYearWise)) return true;
+  if (Number(book.semester) === 0) return true;
+  const semArr = Array.isArray(book.semesters)
+    ? book.semesters.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+    : [];
+  return semArr.length > 1;
+}
+
+function matchesPublishedBookYear(book, targetYear) {
+  if (!targetYear) return true;
+  const is2026 = isScheme2026Id(book?.schemeId || book?.scheme);
+  const courses = Array.isArray(book?.mergedSyllabusData) ? book.mergedSyllabusData : [];
+  const explicitCourseSems = courses
+    .map((c) => Number(c?.semester || c?.syllabusData?.semester))
+    .filter((n) => Number.isInteger(n) && n > 0);
+
+  if (explicitCourseSems.length > 0) {
+    return courses.some((c) => Math.ceil(resolveCourseSemNumber(c, is2026) / 2) === targetYear);
+  }
+
+  const semArr = Array.isArray(book?.semesters)
+    ? book.semesters.map(Number).filter((n) => Number.isInteger(n) && n > 0)
+    : [];
+  if (semArr.length > 0) {
+    return semArr.some((s) => Math.ceil(s / 2) === targetYear);
+  }
+
+  return Number(book?.year) === targetYear;
+}
+
 function matchesPublishedBookSemester(book, targetSem) {
   if (!targetSem) return true;
   if (Number(book?.semester) === targetSem) return true;
@@ -2317,7 +2349,7 @@ function matchesPublishedBookSemester(book, targetSem) {
 // GET /api/syllabus/published - View approved published book for any user
 router.get('/published', requireAuth, async (req, res) => {
   try {
-    const { department, semester, schemeId, category } = req.query;
+    const { department, semester, year, schemeId, category } = req.query;
     const rawDept = String(department || '').trim();
     const resolvedCat =
       category === 'pg' ||
@@ -2339,7 +2371,8 @@ router.get('/published', requireAuth, async (req, res) => {
       updatedAt: -1,
     });
 
-    const targetSem = semester ? Number(semester) : 0;
+    const targetYear = year ? Number(year) : 0;
+    const targetSem = !targetYear && semester ? Number(semester) : 0;
     const matchingBooks = candidates.filter((b) => {
       const bookIsPg =
         b.category === 'pg' ||
@@ -2347,6 +2380,9 @@ router.get('/published', requireAuth, async (req, res) => {
       if (resolvedCat === 'pg' && !bookIsPg) return false;
       if (resolvedCat === 'ug' && bookIsPg) return false;
       if (schemeId && !matchesBookOrSubScheme(b, schemeId)) return false;
+      if (targetYear > 0) {
+        return isYearWiseBook(b) && matchesPublishedBookYear(b, targetYear);
+      }
       return matchesPublishedBookSemester(b, targetSem);
     });
 
@@ -2356,12 +2392,18 @@ router.get('/published', requireAuth, async (req, res) => {
     };
     const topTime = getBookTimestamp(matchingBooks[0]);
     const book =
-      (targetSem &&
-        matchingBooks.find(
-          (b) =>
-            Number(b.semester) === targetSem &&
-            getBookTimestamp(b) >= topTime
-        )) ||
+      (targetYear
+        ? matchingBooks.find(
+            (b) =>
+              Number(b.semester) === 0 &&
+              getBookTimestamp(b) >= topTime
+          )
+        : targetSem &&
+          matchingBooks.find(
+            (b) =>
+              Number(b.semester) === targetSem &&
+              getBookTimestamp(b) >= topTime
+          )) ||
       matchingBooks[0] ||
       null;
 
