@@ -1,12 +1,4 @@
-const BSH_ID = 'bsh';
-const BSH_CODE = 'BSH';
-const BSH_NAME = 'Basic Sciences & Humanities';
-
-const COMMON_DEPARTMENT = {
-  id: BSH_ID,
-  code: BSH_CODE,
-  name: BSH_NAME,
-};
+const SCIENCE_HUMANITIES_IDS = ['math', 'phy', 'chemistry', 'uhv'];
 
 const ALL_DEPARTMENTS = [
   { id: "cse", code: "CSE", name: "Computer Science & Engineering" },
@@ -17,7 +9,10 @@ const ALL_DEPARTMENTS = [
   { id: "cv", code: "CV", name: "Civil Engineering" },
   { id: "aiml", code: "AIML", name: "Artificial Intelligence & Machine Learning" },
   { id: "chem", code: "CHEM", name: "Chemical Engineering" },
-  COMMON_DEPARTMENT,
+  { id: "math", code: "MATH", name: "Mathematics" },
+  { id: "phy", code: "PHY", name: "Physics" },
+  { id: "chemistry", code: "CHY", name: "Chemistry" },
+  { id: "uhv", code: "UHV", name: "Universal Human Values" },
   // Exactly 6 PG Departments / Programmes under SDMCET
   { id: "pg-cse", code: "M.Tech CSE", name: "Computer Science & Engineering" },
   { id: "pg-de", code: "M.Tech DE", name: "Digital Electronics" },
@@ -36,7 +31,7 @@ function escapeRegex(str) {
 function getCanonicalDeptId(deptStr) {
   if (!deptStr) return '';
   const s = String(deptStr).toLowerCase().trim();
-  if (s === 'basic science & humanities') return BSH_ID;
+  if (s === 'maths') return 'math';
 
   // 1. Exact match on id, code, or name
   for (const d of ALL_DEPARTMENTS) {
@@ -51,7 +46,7 @@ function getCanonicalDeptId(deptStr) {
       return d.id.replace(/^pg-/, '');
     }
   }
-  // 2b. Input contained in full department name only for substantial phrases (>= 8 chars) to avoid cross-branch collisions like "chem" or "physics"
+  // 2b. Input contained in full department name only for substantial phrases (>= 8 chars) to avoid cross-branch collisions like "chem" vs "chemistry"
   if (s.length >= 8) {
     for (const d of ALL_DEPARTMENTS) {
       const dName = d.name.toLowerCase();
@@ -84,19 +79,16 @@ function doDepartmentsMatch(deptA, deptB) {
   return strA === strB || strA.includes(strB) || strB.includes(strA);
 }
 
-function isTeachingDepartment(deptStr) {
+function isScienceHumanitiesDept(deptStr) {
   if (!deptStr) return false;
-  return getCanonicalDeptId(deptStr) === BSH_ID;
+  return SCIENCE_HUMANITIES_IDS.includes(getCanonicalDeptId(deptStr));
 }
 
 module.exports = {
   ALL_DEPARTMENTS,
-  COMMON_DEPARTMENT,
-  BSH_ID,
-  BSH_CODE,
-  BSH_NAME,
+  SCIENCE_HUMANITIES_IDS,
   escapeRegex,
   getCanonicalDeptId,
   doDepartmentsMatch,
-  isTeachingDepartment,
+  isScienceHumanitiesDept,
 };

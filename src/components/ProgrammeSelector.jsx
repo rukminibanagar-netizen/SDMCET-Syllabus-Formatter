@@ -1,13 +1,28 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
-  Code, Database, Cpu, Zap, Cog, Building, BrainCircuit, FlaskConical, Flame, BarChart3,
+  Code, Database, Cpu, Zap, Cog, Building, BrainCircuit, FlaskConical, FlaskRound, Sigma, Atom, HeartHandshake, Flame, BarChart3,
   ArrowRight, ArrowLeft, Search, GraduationCap,
 } from 'lucide-react';
 import { UG_DEPARTMENTS, PG_DEPARTMENTS } from '../data/departments';
 import { SCHEMES, SEMESTER_COUNT } from '../data/schemes';
 
-const ICONS = { Code, Database, Cpu, Zap, Cog, Building, BrainCircuit, FlaskConical, Flame, BarChart3 };
+const ICONS = {
+  Code,
+  Database,
+  Cpu,
+  Zap,
+  Cog,
+  Building,
+  BrainCircuit,
+  FlaskConical,
+  FlaskRound,
+  Sigma,
+  Atom,
+  HeartHandshake,
+  Flame,
+  BarChart3,
+};
 
 // Full class names are written out so Tailwind can find them
 const CONFIG = {
@@ -19,7 +34,7 @@ const CONFIG = {
     focusRing: 'focus:ring-amber-300',
     badge: 'Undergraduate (UG) Domain',
     degree: 'Bachelor of Engineering (B.E.)',
-    title: '8 UG Academic Departments',
+    title: '12 UG Academic Departments',
     intro:
       'Select an undergraduate department, then its semester and syllabus scheme, to author and generate standardized course syllabi.',
     searchPlaceholder: 'Search department or code...',

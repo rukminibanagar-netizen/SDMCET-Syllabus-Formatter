@@ -110,7 +110,7 @@ export default function Navbar() {
                       : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
                 >
-                  <GraduationCap className="w-4 h-4" /> UG (8 Departments)
+                  <GraduationCap className="w-4 h-4" /> UG (12 Departments)
                 </Link>
 
                 <Link

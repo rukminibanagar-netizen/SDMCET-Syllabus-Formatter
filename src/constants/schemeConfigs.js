@@ -665,8 +665,6 @@ export function validateImportedSubject({
   parsedCourse = null,
   expectedCode = '',
   expectedTitle = '',
-  branchVariants = [],
-  isCommon = false,
   filename = '',
 } = {}) {
   const norm = (s) => String(s || '').trim().toUpperCase().replace(/\s+/g, '');
@@ -697,19 +695,7 @@ export function validateImportedSubject({
     };
   }
 
-  const allowedCodes = new Set([norm(cleanExpectedCode)]);
-  if (isCommon && Array.isArray(branchVariants)) {
-    branchVariants.forEach((v) => {
-      if (v?.courseCode) allowedCodes.add(norm(v.courseCode));
-    });
-    const baseExpected = norm(cleanExpectedCode).split('-')[0];
-    if (baseExpected) allowedCodes.add(baseExpected);
-  }
-
-  const normDetected = norm(detectedCode);
-  const matchesAllowed =
-    allowedCodes.has(normDetected) ||
-    (isCommon && allowedCodes.has(normDetected.split('-')[0]));
+  const matchesAllowed = norm(detectedCode) === norm(cleanExpectedCode);
 
   if (!matchesAllowed) {
     const detectedLabel = docTitle

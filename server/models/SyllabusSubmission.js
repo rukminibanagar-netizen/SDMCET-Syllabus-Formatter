@@ -30,19 +30,10 @@ const syllabusSubmissionSchema = new mongoose.Schema(
         return this.department || '';
       },
     },
-    isCommon: { type: Boolean, default: false },
-    appliesTo: { type: [String], default: [] },
+    assignmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseAssignment' },
+    targetBranch: { type: String, trim: true, default: '' },
+    targetBranchName: { type: String, trim: true, default: '' },
     teachingDeptCode: { type: String, trim: true, default: '' },
-    branchVariants: {
-      type: [
-        {
-          departmentId: { type: String, required: true, trim: true },
-          courseCode: { type: String, required: true, trim: true, uppercase: true },
-          courseTitle: { type: String, required: true, trim: true },
-        },
-      ],
-      default: [],
-    },
     reviewerHodId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
   { timestamps: true }

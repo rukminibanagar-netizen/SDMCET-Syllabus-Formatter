@@ -97,6 +97,7 @@ function resolveCanonicalDepartment(rawDept, category = 'ug') {
 
       const filter = {
         department: resolvedDept.id,
+        targetBranch: sub.targetBranch || '',
         category,
         schemeId,
         semester,
@@ -110,6 +111,8 @@ function resolveCanonicalDepartment(rawDept, category = 'ug') {
             category,
             department: resolvedDept.id,
             departmentName: sub.departmentName || resolvedDept.name || resolvedDept.id,
+            targetBranch: sub.targetBranch || '',
+            targetBranchName: sub.targetBranchName || '',
             scheme,
             schemeId,
             year: Number(sub.year) || Math.ceil(semester / 2) || 1,

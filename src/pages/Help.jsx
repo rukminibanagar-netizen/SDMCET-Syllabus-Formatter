@@ -278,7 +278,7 @@ export default function Help() {
                 Curriculum schemas are indexed hierarchically across Under Graduate (UG) and Post Graduate (PG) branches:
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-xs text-slate-200">
-                <li><strong>Under Graduate Engineering (8 Departments):</strong> Computer Science, Information Science, Electronics & Communication, Electrical & Electronics, Mechanical, Civil, Chemical, and Artificial Intelligence & Machine Learning.</li>
+                <li><strong>Under Graduate Studies (12 Departments):</strong> Computer Science, Information Science, Electronics & Communication, Electrical & Electronics, Mechanical, Civil, Chemical, Artificial Intelligence & Machine Learning, Mathematics, Physics, Chemistry, and Universal Human Values.</li>
                 <li><strong>Post Graduate Programmes (6 Specializations):</strong> Advanced Master's engineering specializations and autonomous curricula.</li>
                 <li><strong>Autonomous Schemes:</strong> 2022 Scheme (active autonomous syllabus), 2026 Scheme (revised NEP-compliant autonomous curriculum), and upcoming Board of Studies frameworks.</li>
               </ul>

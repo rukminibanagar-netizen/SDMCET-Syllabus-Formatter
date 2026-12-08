@@ -156,7 +156,7 @@ export default function Home() {
                   <div className="circle-inner-content">
                     <span className="circle-badge">UG</span>
                     <span className="circle-name">Undergraduate</span>
-                    <small className="circle-desc">B.E. (8 Disciplines)</small>
+                    <small className="circle-desc">B.E. (12 Disciplines)</small>
                     <span className="circle-arrow">→</span>
                   </div>
                 </div>
@@ -220,10 +220,12 @@ export default function Home() {
                     SCHEMES.find((s) => s.id === a.schemeId || s.label === a.scheme) || SCHEMES[0]
                   const schemeSlug = a.schemeId || matchedScheme?.id || '2022'
 
+                  const startQuery = new URLSearchParams({ code: a.courseCode || '' })
+                  if (a.targetBranch) startQuery.set('branch', a.targetBranch)
+                  if (a._id) startQuery.set('assignmentId', a._id)
+
                   let actionLabel = 'Start syllabus'
-                  let targetPath = `/syllabus/${cat}/${deptSlug}/${a.semester}/${schemeSlug}/new?code=${encodeURIComponent(
-                    a.courseCode
-                  )}`
+                  let targetPath = `/syllabus/${cat}/${deptSlug}/${a.semester}/${schemeSlug}/new?${startQuery.toString()}`
                   if (a.submissionId) {
                     if (a.status === 'submitted_to_hod' || a.status === 'approved_by_hod') {
                       actionLabel = 'View'
@@ -242,6 +244,7 @@ export default function Home() {
                     revision_requested: { text: 'Revision requested', cls: 'bg-rose-500/20 text-rose-200 border-rose-400/40' },
                   }
                   const badge = statusMap[a.status] || statusMap.not_started
+                  const targetBranchLabel = a.targetBranchName || (a.targetBranch ? String(a.targetBranch).toUpperCase() : '')
 
                   return (
                     <div
@@ -256,8 +259,12 @@ export default function Home() {
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badge.cls}`}>
                             {badge.text}
                           </span>
+                          {targetBranchLabel && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-400/40">
+                              Branch: {targetBranchLabel}
+                            </span>
+                          )}
                           {(a.isCrossDepartment ||
-                            a.isCommon ||
                             (user?.department && !doDepartmentsMatch(user.department, a.department))) && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-200 border border-sky-400/40">
                               Dept: {a.teachingDeptCode || matchedDept?.code || String(a.ownerDepartment || a.department || '').toUpperCase()}
@@ -274,7 +281,8 @@ export default function Home() {
                         </div>
                         <div className="text-[11px] text-slate-300 space-y-0.5">
                           <div>
-                            {a.departmentName || a.department} • Semester {a.semester} • {a.scheme || a.schemeId}
+                            {a.departmentName || a.department}
+                            {targetBranchLabel ? ` • For ${targetBranchLabel}` : ''} • Semester {a.semester} • {a.scheme || a.schemeId}
                           </div>
                           <div className="text-slate-400">
                             Assigned by {a.assignedByName || 'HOD'} •{' '}

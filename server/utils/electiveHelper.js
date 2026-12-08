@@ -145,7 +145,6 @@ async function computePriorElectiveOffsets({
   DepartmentBook,
   SyllabusSubmission,
   buildDepartmentFilter,
-  isTeachingDepartment,
 }) {
   const emptyOffsets = {
     5: { PEC: 0, OEC: 0 },
@@ -172,10 +171,8 @@ async function computePriorElectiveOffsets({
   ]);
 
   const schemeBooks = (allBooks || []).filter((b) => matchesBookOrSubScheme(b, schemeId));
-  const schemeSubs = (allApprovedSubs || []).filter(
-    (s) =>
-      matchesBookOrSubScheme(s, schemeId) &&
-      !(s.isCommon && isTeachingDepartment(s.ownerDepartment || s.department))
+  const schemeSubs = (allApprovedSubs || []).filter((s) =>
+    matchesBookOrSubScheme(s, schemeId)
   );
 
   const pickCoursesForPriorSem = (semNum) => {

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link, useSearchParams, useNavigate } from 'react-router-dom';
-import { UG_DEPARTMENTS, PG_DEPARTMENTS, getAnyDepartmentById, isTeachingDepartment } from '../data/departments';
+import { UG_DEPARTMENTS, PG_DEPARTMENTS, getAnyDepartmentById } from '../data/departments';
 import { SCHEMES, SEMESTER_COUNT } from '../data/schemes';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -75,21 +75,13 @@ function Studio({
   readOnlyMode,
   assignedCodeParam,
   branchParam = '',
-  previewTitleParam = '',
+  assignmentIdParam = '',
 }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const is2026 = isScheme2026(scheme.id);
-  const effectiveBranchId =
-    branchParam ||
-    (readOnlyMode &&
-      user?.role === 'hod' &&
-      user?.department &&
-      !isTeachingDepartment(user.department)
-      ? user.department
-      : '');
 
   const makeBlank = () => {
     const base = createBlankSyllabus({
@@ -132,9 +124,7 @@ function Studio({
   const [saving, setSaving] = useState(false);
   const [isReadOnly, setIsReadOnly] = useState(readOnlyMode);
   const [authorInfo, setAuthorInfo] = useState('');
-  const [submissionMeta, setSubmissionMeta] = useState(null);
-  const [hodPreviewSaving, setHodPreviewSaving] = useState(false);
-  const [hodPreviewError, setHodPreviewError] = useState('');
+  const [submissionTargetBranch, setSubmissionTargetBranch] = useState({ id: '', name: '' });
   const [importWarning, setImportWarning] = useState('');
   const [importError, setImportError] = useState('');
   const [facultyAssignments, setFacultyAssignments] = useState([]);
@@ -147,14 +137,6 @@ function Studio({
 
   const isRealSubmission = Boolean(
     courseId && courseId !== 'new' && courseId !== 'default' && !courseId.startsWith('draft-')
-  );
-  const isCommonBshSubject = Boolean(
-    isTeachingDepartment(currentDept.id) ||
-    submissionMeta?.isCommon ||
-    isTeachingDepartment(submissionMeta?.ownerDepartment || submissionMeta?.department)
-  );
-  const canHodEditCommonInPreview = Boolean(
-    user?.role === 'hod' && isRealSubmission && isCommonBshSubject
   );
 
   const setCourseLocked = (updater) => {
@@ -179,6 +161,10 @@ function Studio({
 
   const findMatchingAssignment = (list, lookupCode) => {
     if (!Array.isArray(list) || list.length === 0) return null;
+    if (assignmentIdParam) {
+      const byParamId = list.find((a) => String(a._id) === String(assignmentIdParam));
+      if (byParamId) return byParamId;
+    }
     if (isRealSubmission) {
       const bySubId = list.find(
         (a) => a.submissionId && String(a.submissionId) === String(courseId)
@@ -187,6 +173,7 @@ function Studio({
     }
     const cleanCode = String(lookupCode || '').trim().toUpperCase();
     if (!cleanCode) return null;
+    const cleanBranch = String(branchParam || submissionTargetBranch.id || '').trim().toLowerCase();
     return (
       list.find(
         (a) =>
@@ -194,8 +181,14 @@ function Studio({
           Number(a.semester) === Number(sem) &&
           a.category === type &&
           (!a.schemeId || a.schemeId === scheme.id) &&
+          (!cleanBranch || String(a.targetBranch || '').trim().toLowerCase() === cleanBranch) &&
           (doDepartmentsMatch(a.department, currentDept.id) ||
             doDepartmentsMatch(a.department, currentDept.name))
+      ) ||
+      list.find(
+        (a) =>
+          String(a.courseCode || '').trim().toUpperCase() === cleanCode &&
+          (!cleanBranch || String(a.targetBranch || '').trim().toLowerCase() === cleanBranch)
       ) ||
       list.find((a) => String(a.courseCode || '').trim().toUpperCase() === cleanCode) ||
       null
@@ -210,7 +203,7 @@ function Studio({
     if (courseId && courseId !== 'new' && courseId !== 'default') {
       const endpoint = courseId.startsWith('draft-')
         ? null
-        : `${API_URL}/syllabus/submission/${courseId}${effectiveBranchId ? `?branch=${encodeURIComponent(effectiveBranchId)}` : ''}`;
+        : `${API_URL}/syllabus/submission/${courseId}`;
 
       if (endpoint && token) {
         fetch(endpoint, { headers: { Authorization: `Bearer ${token}` } })
@@ -218,25 +211,6 @@ function Studio({
           .then((data) => {
             if (data && data.syllabusData) {
               let loaded = hydrateLoadedCourse(data.syllabusData);
-              if (readOnlyMode && (effectiveBranchId || assignedCodeParam || previewTitleParam)) {
-                const variant =
-                  effectiveBranchId && Array.isArray(data.branchVariants)
-                    ? data.branchVariants.find((v) =>
-                      doDepartmentsMatch(v.departmentId, effectiveBranchId)
-                    )
-                    : null;
-                const resolvedCode =
-                  (variant && variant.courseCode) ||
-                  assignedCodeParam ||
-                  data.courseCode ||
-                  loaded.code;
-                const resolvedTitle =
-                  (variant && variant.courseTitle) ||
-                  previewTitleParam ||
-                  data.courseTitle ||
-                  loaded.title;
-                loaded = { ...loaded, code: resolvedCode, title: resolvedTitle };
-              }
               const facultyObjId = data.facultyId?._id || data.facultyId;
               const isOwner =
                 (facultyObjId && String(facultyObjId) === String(userObjId)) ||
@@ -247,6 +221,10 @@ function Studio({
               const willBeReadOnly = !isOwner || readOnlyMode || isApprovedFaculty;
               const submissionCode = String(data.courseCode || loaded.code || '').trim().toUpperCase();
               setLoadedSubmissionCode(submissionCode);
+              setSubmissionTargetBranch({
+                id: data.targetBranch || '',
+                name: data.targetBranchName || '',
+              });
 
               if (!willBeReadOnly && user?.role === 'faculty') {
                 const existingMatch = findMatchingAssignment(
@@ -262,11 +240,6 @@ function Studio({
               setCourse(loaded);
               setSubmissionStatus(data.status);
               setHodRemarks(data.hodRemarks || '');
-              setSubmissionMeta({
-                isCommon: Boolean(data.isCommon),
-                ownerDepartment: data.ownerDepartment || '',
-                department: data.department || '',
-              });
               if (willBeReadOnly) {
                 setIsReadOnly(true);
                 setActiveTab('preview');
@@ -310,7 +283,7 @@ function Studio({
         })
         .catch(() => { });
     }
-  }, [type, currentDept.id, sem, scheme.id, courseId, readOnlyMode, user, effectiveBranchId, assignedCodeParam, previewTitleParam]);
+  }, [type, currentDept.id, sem, scheme.id, courseId, readOnlyMode, user, assignedCodeParam, branchParam, assignmentIdParam]);
 
   const flash = (msg, ms = 3500) => {
     setFeedback(msg);
@@ -459,9 +432,12 @@ function Studio({
         },
         body: JSON.stringify({
           courseId: courseId && courseId !== 'new' && courseId !== 'default' && !courseId.startsWith('draft-') ? courseId : undefined,
+          assignmentId: lockedAssignment?._id || assignmentIdParam || undefined,
           category: type,
           department: currentDept.id,
           departmentName: currentDept.name,
+          targetBranch: lockedAssignment?.targetBranch || submissionTargetBranch.id || branchParam || '',
+          targetBranchName: lockedAssignment?.targetBranchName || submissionTargetBranch.name || '',
           scheme: scheme.label,
           schemeId: scheme.id,
           year: Math.ceil(sem / 2),
@@ -497,12 +473,14 @@ function Studio({
     }
   };
 
-  const footerDept =
-    (effectiveBranchId &&
-      (UG_DEPARTMENTS.find((d) => doDepartmentsMatch(d.id, effectiveBranchId)) ||
-        getAnyDepartmentById(effectiveBranchId))) ||
-    currentDept;
-  const footerLeft = `${yearLabel({ category: type, sem, dept: footerDept })}: 2026-27`;
+  const footerLeft = `${yearLabel({ category: type, sem, dept: currentDept })}: 2026-27`;
+
+  const resolvedTargetBranchLabel =
+    lockedAssignment?.targetBranchName ||
+    submissionTargetBranch.name ||
+    (branchParam ? getAnyDepartmentById(branchParam)?.name || branchParam.toUpperCase() : '') ||
+    (lockedAssignment?.targetBranch ? String(lockedAssignment.targetBranch).toUpperCase() : '') ||
+    (submissionTargetBranch.id ? String(submissionTargetBranch.id).toUpperCase() : '');
 
   const getImportSubjectExpectation = () => ({
     expectedCode:
@@ -510,8 +488,6 @@ function Studio({
       assignedCodeParam ||
       (isRealSubmission ? loadedSubmissionCode || course?.code : ''),
     expectedTitle: lockedAssignment?.courseTitle || course?.title || '',
-    branchVariants: lockedAssignment?.branchVariants || [],
-    isCommon: Boolean(lockedAssignment?.isCommon || isCommonBshSubject),
   });
 
   // Ingestion from pasted text
@@ -633,59 +609,6 @@ function Studio({
     }
   };
 
-  const handleSaveHodCommonPreview = async () => {
-    if (!canHodEditCommonInPreview) return;
-    const trimmedCode = String(course.code || '').trim().toUpperCase();
-    const trimmedTitle = String(course.title || '').trim();
-    if (!trimmedCode || !trimmedTitle) {
-      setHodPreviewError('Course Code and Course Title are required.');
-      return;
-    }
-
-    setHodPreviewError('');
-    setHodPreviewSaving(true);
-    try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${API_URL}/syllabus/hod/common-preview/${courseId}`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          branch: effectiveBranchId,
-          courseCode: trimmedCode,
-          courseTitle: trimmedTitle,
-          syllabusData: { ...course, code: trimmedCode, title: trimmedTitle },
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to save changes.');
-
-      setCourse((prev) => ({
-        ...prev,
-        code: data.submission?.courseCode || trimmedCode,
-        title: data.submission?.courseTitle || trimmedTitle,
-      }));
-      if (effectiveBranchId) {
-        const nextParams = new URLSearchParams(window.location.search);
-        nextParams.set('mode', 'view');
-        nextParams.set('branch', effectiveBranchId);
-        nextParams.set('code', data.submission?.courseCode || trimmedCode);
-        nextParams.set('title', data.submission?.courseTitle || trimmedTitle);
-        navigate(
-          `/syllabus/${type}/${currentDept.id}/${sem}/${scheme.id}/${courseId}?${nextParams.toString()}`,
-          { replace: true }
-        );
-      }
-      flash(data.message || 'Saved common subject changes!', 4000);
-    } catch (err) {
-      setHodPreviewError(err.message || 'Failed to save changes.');
-    } finally {
-      setHodPreviewSaving(false);
-    }
-  };
-
   // The print layout only shows the formatted syllabus, so open the preview first
   const handlePrint = () => {
     setActiveTab('preview');
@@ -739,6 +662,11 @@ function Studio({
             </div>
             <div className="text-xs text-slate-500 flex flex-wrap items-center gap-2 mt-0.5">
               <span>Semester {sem} • {scheme.label} • {course.code || 'Course Code (Pending)'} — {course.title || 'Course Title (Pending)'}</span>
+              {resolvedTargetBranchLabel && (
+                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  Target Branch: {resolvedTargetBranchLabel}
+                </span>
+              )}
               {submissionStatus === 'submitted_to_hod' && (
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                   ⏳ Awaiting HOD Review
@@ -822,17 +750,8 @@ function Studio({
             </>
           ) : (
             <div className="px-3.5 py-2 rounded-2xl bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 border border-slate-200">
-              {canHodEditCommonInPreview ? (
-                <>
-                  <Edit3 className="w-3.5 h-3.5 text-orange-600" />
-                  <span>HOD Preview Edit (Common BSH)</span>
-                </>
-              ) : (
-                <>
-                  <Eye className="w-3.5 h-3.5 text-slate-500" />
-                  <span>Read-Only {authorInfo ? `• Author: ${authorInfo}` : ''}</span>
-                </>
-              )}
+              <Eye className="w-3.5 h-3.5 text-slate-500" />
+              <span>Read-Only {authorInfo ? `• Author: ${authorInfo}` : ''}</span>
             </div>
           )}
 
@@ -848,7 +767,7 @@ function Studio({
         </div>
       </div>
 
-      {isReadOnly && !canHodEditCommonInPreview && (
+      {isReadOnly && (
         <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
           <span>
@@ -871,7 +790,8 @@ function Studio({
         <div className="p-3.5 bg-amber-50 border border-amber-200 text-amber-900 rounded-2xl text-xs flex items-center gap-2 shadow-sm no-print">
           <Lock className="w-4 h-4 text-amber-600 shrink-0" />
           <span>
-            Assigned subject: <strong className="font-mono">{lockedAssignment.courseCode}</strong> — <strong>{lockedAssignment.courseTitle}</strong>. Course code and title are locked to your HOD&apos;s assignment.
+            Assigned subject: <strong className="font-mono">{lockedAssignment.courseCode}</strong> — <strong>{lockedAssignment.courseTitle}</strong>
+            {resolvedTargetBranchLabel ? <> (Target Branch: <strong>{resolvedTargetBranchLabel}</strong>)</> : null}. Course code and title are locked to your HOD&apos;s assignment.
           </span>
         </div>
       )}
@@ -996,72 +916,12 @@ function Studio({
       {/* TAB 3: OFFICIAL SDMCET FORMATTED DOCUMENT PREVIEW */}
       {activeTab === 'preview' && (
         <div className="space-y-4">
-          {(!isReadOnly || canHodEditCommonInPreview) && (
+          {!isReadOnly && (
             <div className="max-w-4xl mx-auto p-3.5 bg-sky-50 border border-sky-200 text-sky-900 rounded-2xl text-xs flex items-start gap-2 shadow-sm no-print">
               <Edit3 className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
               <span>
-                {canHodEditCommonInPreview && isReadOnly
-                  ? 'HOD Edit Mode (BSH / Common Subject): Click Course Code or Course Title on the syllabus below (or edit in the bar below) and click Save Changes.'
-                  : 'This page is editable: click any text to change it, then click outside it to save (Esc cancels). Changes also update the Author / Edit form. To add or remove COs, units or books, use the Author / Edit tab.'}
+                This page is editable: click any text to change it, then click outside it to save (Esc cancels). Changes also update the Author / Edit form. To add or remove COs, units or books, use the Author / Edit tab.
               </span>
-            </div>
-          )}
-
-          {canHodEditCommonInPreview && (
-            <div className="max-w-4xl mx-auto bg-white border border-orange-200 rounded-2xl p-4 shadow-sm no-print space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-xs font-extrabold text-slate-900">
-                    Edit BSH / Common Subject ({effectiveBranchId ? `${footerDept?.code || effectiveBranchId.toUpperCase()} Variant` : 'Common Subject'})
-                  </span>
-                  <p className="text-[11px] text-slate-500">
-                    Update the Course Code &amp; Course Title directly from Official Preview and save to MongoDB.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={handleSaveHodCommonPreview}
-                  disabled={hodPreviewSaving}
-                  className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-xs font-bold flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-50"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{hodPreviewSaving ? 'Saving...' : 'Save Changes'}</span>
-                </button>
-              </div>
-
-              {hodPreviewError && (
-                <div className="p-2.5 bg-rose-50 border border-rose-200 text-rose-800 rounded-xl text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span>{hodPreviewError}</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                <div className="sm:col-span-4">
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Course Code
-                  </label>
-                  <input
-                    type="text"
-                    value={course.code || ''}
-                    onChange={(e) => setCourse((prev) => ({ ...prev, code: e.target.value.toUpperCase() }))}
-                    placeholder="e.g. 26UMATCS11"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  />
-                </div>
-                <div className="sm:col-span-8">
-                  <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                    Course Title
-                  </label>
-                  <input
-                    type="text"
-                    value={course.title || ''}
-                    onChange={(e) => setCourse((prev) => ({ ...prev, title: e.target.value }))}
-                    placeholder="e.g. Mathematics -I for CS stream"
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-orange-500"
-                  />
-                </div>
-              </div>
             </div>
           )}
 
@@ -1207,7 +1067,7 @@ function Studio({
             course={course}
             schemeId={scheme.id}
             footerLeft={footerLeft}
-            editable={!isReadOnly || canHodEditCommonInPreview}
+            editable={!isReadOnly}
             onCourseChange={setCourseLocked}
             formatting={formatting}
             isLastCourse={true}
@@ -1225,7 +1085,7 @@ export default function SyllabusStudio() {
   const readOnlyMode = searchParams.get('mode') === 'view';
   const assignedCodeParam = (searchParams.get('code') || '').trim().toUpperCase();
   const branchParam = (searchParams.get('branch') || '').trim();
-  const previewTitleParam = (searchParams.get('title') || '').trim();
+  const assignmentIdParam = (searchParams.get('assignmentId') || '').trim();
   const { user } = useAuth();
 
   const type = category === 'pg' ? 'pg' : 'ug';
@@ -1242,7 +1102,10 @@ export default function SyllabusStudio() {
   }
 
   const effectiveCourseId = courseId || 'default';
-  const codeSuffix = effectiveCourseId === 'new' && assignedCodeParam ? `:${assignedCodeParam}` : '';
+  const codeSuffix =
+    effectiveCourseId === 'new' && assignedCodeParam
+      ? `:${assignedCodeParam}${branchParam ? `:${branchParam.toLowerCase()}` : ''}${assignmentIdParam ? `:${assignmentIdParam}` : ''}`
+      : '';
   const storageKey = `syllabus-draft:${user?.id || 'anon'}:${type}:${deptId}:${semNum}:${schemeId}:${effectiveCourseId}${codeSuffix}`;
 
   // key remounts the studio (and its draft) whenever the selection changes
@@ -1257,7 +1120,7 @@ export default function SyllabusStudio() {
       readOnlyMode={readOnlyMode}
       assignedCodeParam={assignedCodeParam}
       branchParam={branchParam}
-      previewTitleParam={previewTitleParam}
+      assignmentIdParam={assignmentIdParam}
       storageKey={storageKey}
     />
   );

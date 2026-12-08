@@ -30,16 +30,6 @@ const departmentBookSchema = new mongoose.Schema(
       { type: mongoose.Schema.Types.ObjectId, ref: 'SyllabusSubmission' },
     ],
     mergedSyllabusData: { type: Array, default: [] },
-    importedCommon: {
-      type: [
-        {
-          submissionId: { type: mongoose.Schema.Types.ObjectId, ref: 'SyllabusSubmission' },
-          courseCode: { type: String, trim: true },
-          ownerDepartment: { type: String, trim: true },
-        },
-      ],
-      default: [],
-    },
     status: {
       type: String,
       enum: ['draft', 'submitted_to_admin', 'approved_by_admin', 'revision_requested'],

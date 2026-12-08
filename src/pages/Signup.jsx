@@ -12,7 +12,10 @@ const DEPARTMENTS = [
   'Civil Engineering',
   'Chemical Engineering',
   'Artificial Intelligence & Machine Learning',
-  'Basic Sciences & Humanities',
+  'Mathematics',
+  'Physics',
+  'Chemistry',
+  'Universal Human Values',
 ];
 
 export default function Signup() {

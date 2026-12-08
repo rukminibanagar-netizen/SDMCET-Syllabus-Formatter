@@ -2,7 +2,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Plus, Edit3, Trash2, Eye, BookOpen, AlertCircle } from 'lucide-react';
-import { UG_DEPARTMENTS, PG_DEPARTMENTS, getAnyDepartmentById, isTeachingDepartment } from '../data/departments';
+import { UG_DEPARTMENTS, PG_DEPARTMENTS, getAnyDepartmentById } from '../data/departments';
 import { SCHEMES, SEMESTER_COUNT } from '../data/schemes';
 import { useAuth } from '../context/AuthContext';
 import { API_URL } from '../api';
@@ -220,18 +220,24 @@ export default function SchemeCourses() {
       .filter((a) => {
         if (a.submissionId) return false;
         const codeUpper = String(a.courseCode || '').trim().toUpperCase();
+        const aBranch = String(a.targetBranch || '').trim().toLowerCase();
         return !courses.some((c) => {
+          if (c.assignmentId && String(c.assignmentId) === String(a._id)) return true;
           const facId = c.facultyId?._id || c.facultyId;
           const ownedByMe =
             (facId && String(facId) === String(userObjId)) ||
             (c.facultyEmail && user?.email && c.facultyEmail.toLowerCase() === user.email.toLowerCase());
-          return ownedByMe && String(c.courseCode || '').trim().toUpperCase() === codeUpper;
+          const cBranch = String(c.targetBranch || '').trim().toLowerCase();
+          return ownedByMe && String(c.courseCode || '').trim().toUpperCase() === codeUpper && cBranch === aBranch;
         });
       })
       .map((a) => ({
         _id: `assigned-${a._id}`,
+        assignmentId: a._id,
         courseCode: a.courseCode,
         courseTitle: a.courseTitle,
+        targetBranch: a.targetBranch || '',
+        targetBranchName: a.targetBranchName || '',
         facultyId: userObjId,
         facultyName: user?.name || a.facultyName,
         facultyEmail: user?.email || a.facultyEmail,
@@ -248,11 +254,11 @@ export default function SchemeCourses() {
       {/* Top back navigation */}
       <div>
         <Link
-          to={isTeachingDepartment(currentDept.id) ? '/home' : `/${category}/${currentDept.id}/semester/${semNum}`}
+          to={`/${category}/${currentDept.id}/semester/${semNum}`}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 bg-white/10 hover:bg-white/20 border border-white/20 transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          {isTeachingDepartment(currentDept.id) ? 'Back to home' : 'Back to schemes'}
+          Back to schemes
         </Link>
       </div>
 
@@ -345,6 +351,8 @@ export default function SchemeCourses() {
 
             const authorName = c.facultyName || c.facultyId?.name || (isOwner ? user?.name : 'Faculty');
 
+            const targetBranchLabel = c.targetBranchName || (c.targetBranch ? String(c.targetBranch).toUpperCase() : '');
+
             return (
               <div
                 key={c._id}
@@ -358,6 +366,11 @@ export default function SchemeCourses() {
                     <span className="font-bold text-slate-900 text-base">
                       {c.courseTitle}
                     </span>
+                    {targetBranchLabel && (
+                      <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        Branch: {targetBranchLabel}
+                      </span>
+                    )}
                     {isAssignedToYou && (
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">
                         Assigned to you
@@ -400,13 +413,12 @@ export default function SchemeCourses() {
                   {c.isUnstartedAssignment ? (
                     <button
                       type="button"
-                      onClick={() =>
-                        navigate(
-                          `/syllabus/${category}/${deptId}/${semNum}/${schemeId}/new?code=${encodeURIComponent(
-                            c.courseCode
-                          )}`
-                        )
-                      }
+                      onClick={() => {
+                        const q = new URLSearchParams({ code: c.courseCode || '' });
+                        if (c.targetBranch) q.set('branch', c.targetBranch);
+                        if (c.assignmentId) q.set('assignmentId', c.assignmentId);
+                        navigate(`/syllabus/${category}/${deptId}/${semNum}/${schemeId}/new?${q.toString()}`);
+                      }}
                       className="px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-sm cursor-pointer"
                     >
                       <Edit3 className="w-3.5 h-3.5" />

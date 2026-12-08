@@ -26,19 +26,9 @@ const courseAssignmentSchema = new mongoose.Schema(
         return this.department || '';
       },
     },
-    isCommon: { type: Boolean, default: false },
-    appliesTo: { type: [String], default: [] },
+    targetBranch: { type: String, trim: true, default: '' },
+    targetBranchName: { type: String, trim: true, default: '' },
     teachingDeptCode: { type: String, trim: true, default: '' },
-    branchVariants: {
-      type: [
-        {
-          departmentId: { type: String, required: true, trim: true },
-          courseCode: { type: String, required: true, trim: true, uppercase: true },
-          courseTitle: { type: String, required: true, trim: true },
-        },
-      ],
-      default: [],
-    },
     facultyDepartment: { type: String, trim: true, default: '' },
     isCrossDepartment: { type: Boolean, default: false },
     reviewerHodId: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
@@ -47,7 +37,7 @@ const courseAssignmentSchema = new mongoose.Schema(
 );
 
 courseAssignmentSchema.index(
-  { department: 1, category: 1, schemeId: 1, semester: 1, courseCode: 1 },
+  { department: 1, targetBranch: 1, category: 1, schemeId: 1, semester: 1, courseCode: 1 },
   { unique: true }
 );
 

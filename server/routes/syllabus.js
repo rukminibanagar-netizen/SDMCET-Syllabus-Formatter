@@ -7,14 +7,11 @@ const User = require('../models/User');
 const { requireAuth, requireHOD, requireAdmin } = require('../middleware/auth');
 const {
   ALL_DEPARTMENTS,
-  COMMON_DEPARTMENT,
-  BSH_ID,
-  BSH_CODE,
-  BSH_NAME,
+  SCIENCE_HUMANITIES_IDS,
   escapeRegex,
   getCanonicalDeptId,
   doDepartmentsMatch,
-  isTeachingDepartment,
+  isScienceHumanitiesDept,
 } = require('../utils/deptHelper');
 const {
   computePriorElectiveOffsets,
@@ -23,10 +20,6 @@ const {
 } = require('../utils/electiveHelper');
 
 const router = express.Router();
-
-const UG_BRANCH_IDS = ALL_DEPARTMENTS
-  .filter((d) => !d.id.startsWith('pg-') && d.id !== BSH_ID)
-  .map((d) => d.id);
 
 function getDeptMetaById(rawDept) {
   const canonical = getCanonicalDeptId(rawDept);
@@ -133,12 +126,8 @@ function resolveCanonicalDepartment(rawDept, category = 'ug') {
   const input = String(rawDept || '').trim();
   if (!input) return { id: '', name: '' };
 
-  if (isTeachingDepartment(input)) {
-    return { id: BSH_ID, name: BSH_NAME };
-  }
-
   const catList = ALL_DEPARTMENTS.filter((d) =>
-    category === 'pg' ? d.id.startsWith('pg-') : !d.id.startsWith('pg-') && d.id !== BSH_ID
+    category === 'pg' ? d.id.startsWith('pg-') : !d.id.startsWith('pg-')
   );
 
   const matchInCat = catList.find(
@@ -160,11 +149,32 @@ function resolveCanonicalDepartment(rawDept, category = 'ug') {
   return { id: input.toLowerCase(), name: input };
 }
 
+function resolveTargetBranch(rawBranch) {
+  const input = String(rawBranch || '').trim();
+  if (!input) return { id: '', name: '' };
+  const match = ALL_DEPARTMENTS.find(
+    (d) =>
+      doDepartmentsMatch(d.id, input) ||
+      doDepartmentsMatch(d.name, input) ||
+      doDepartmentsMatch(d.code, input)
+  );
+  if (!match) return null;
+  return { id: match.id, name: match.name };
+}
+
 function findMatchingSubmissionForAssignment(assignment, submissions) {
+  if (assignment._id) {
+    const byAssignId = submissions.find(
+      (sub) => sub.assignmentId && String(sub.assignmentId) === String(assignment._id)
+    );
+    if (byAssignId) return byAssignId;
+  }
+
   const targetCode = String(assignment.courseCode || '').trim().toUpperCase();
   const targetSem = Number(assignment.semester);
   const targetFacultyId = String(assignment.facultyId);
   const targetSchemeId = String(assignment.schemeId || '');
+  const targetBranchId = getCanonicalDeptId(assignment.targetBranch || '');
 
   const matches = submissions.filter((sub) => {
     if (Number(sub.semester) !== targetSem) return false;
@@ -172,6 +182,8 @@ function findMatchingSubmissionForAssignment(assignment, submissions) {
     if (String(sub.facultyId?._id || sub.facultyId) !== targetFacultyId) return false;
     const subScheme = String(sub.schemeId || '');
     if (subScheme && targetSchemeId && subScheme !== targetSchemeId) return false;
+    const subBranchId = getCanonicalDeptId(sub.targetBranch || '');
+    if (targetBranchId !== subBranchId) return false;
     return (
       doDepartmentsMatch(sub.department, assignment.department) ||
       doDepartmentsMatch(sub.departmentName, assignment.department) ||
@@ -193,9 +205,12 @@ router.post('/save', requireAuth, async (req, res) => {
     const {
       courseId,
       submissionId,
+      assignmentId,
       category = 'ug',
       department,
       departmentName,
+      targetBranch = '',
+      targetBranchName = '',
       scheme,
       schemeId,
       year = 1,
@@ -209,6 +224,9 @@ router.post('/save', requireAuth, async (req, res) => {
     if (!department || !semester || !courseCode || !syllabusData) {
       return res.status(400).json({ message: 'Department, semester, course code, and syllabus data are required.' });
     }
+
+    const resolvedReqBranch = resolveTargetBranch(targetBranch);
+    const reqTargetBranchId = resolvedReqBranch ? resolvedReqBranch.id : '';
 
     const trimmedCode = String(courseCode).trim();
     const idToUpdate = courseId || submissionId;
@@ -232,21 +250,30 @@ router.post('/save', requireAuth, async (req, res) => {
       }
     }
 
-    // If not found by ID, check if an existing submission exists for this faculty, department, semester, course
+    // If not found by ID, check if an existing submission exists for this faculty, assignment / branch, department, semester, course
     if (!submission) {
       const upperCode = trimmedCode.toUpperCase();
       const candidateSubs = await SyllabusSubmission.find({
         facultyId: req.user._id,
         semester: Number(semester),
       });
-      submission =
-        candidateSubs.find(
-          (s) =>
-            String(s.courseCode || '').trim().toUpperCase() === upperCode &&
-            (!schemeId || !s.schemeId || String(s.schemeId) === String(schemeId)) &&
-            (doDepartmentsMatch(s.department, department) ||
-              doDepartmentsMatch(s.departmentName, department))
-        ) || null;
+      if (assignmentId && mongoose.Types.ObjectId.isValid(assignmentId)) {
+        submission =
+          candidateSubs.find(
+            (s) => s.assignmentId && String(s.assignmentId) === String(assignmentId)
+          ) || null;
+      }
+      if (!submission) {
+        submission =
+          candidateSubs.find(
+            (s) =>
+              String(s.courseCode || '').trim().toUpperCase() === upperCode &&
+              (!schemeId || !s.schemeId || String(s.schemeId) === String(schemeId)) &&
+              getCanonicalDeptId(s.targetBranch || '') === reqTargetBranchId &&
+              (doDepartmentsMatch(s.department, department) ||
+                doDepartmentsMatch(s.departmentName, department))
+          ) || null;
+      }
     }
 
     if (submission && submission.status === 'approved_by_hod' && req.user.role === 'faculty') {
@@ -257,28 +284,46 @@ router.post('/save', requireAuth, async (req, res) => {
 
     let matchedAssignment = null;
     if (req.user.role === 'faculty') {
-      const lookupCode = String(submission ? submission.courseCode : trimmedCode)
-        .trim()
-        .toUpperCase();
-      const candidateAssignments = await CourseAssignment.find({
-        facultyId: req.user._id,
-        category,
-        semester: Number(semester),
-        courseCode: lookupCode,
-      });
-      const deptMatched = candidateAssignments.filter(
-        (a) =>
-          doDepartmentsMatch(a.department, department) ||
-          doDepartmentsMatch(a.departmentName, department) ||
-          (departmentName && doDepartmentsMatch(a.department, departmentName)) ||
-          (submission &&
-            (doDepartmentsMatch(a.department, submission.department) ||
-              doDepartmentsMatch(a.departmentName, submission.department)))
-      );
-      matchedAssignment =
-        deptMatched.find((a) => schemeId && String(a.schemeId) === String(schemeId)) ||
-        deptMatched[0] ||
-        null;
+      const assignLookupId =
+        (assignmentId && mongoose.Types.ObjectId.isValid(assignmentId) && assignmentId) ||
+        submission?.assignmentId;
+      if (assignLookupId) {
+        const directAssign = await CourseAssignment.findById(assignLookupId);
+        if (directAssign && String(directAssign.facultyId) === String(req.user._id)) {
+          matchedAssignment = directAssign;
+        }
+      }
+
+      if (!matchedAssignment) {
+        const lookupCode = String(submission ? submission.courseCode : trimmedCode)
+          .trim()
+          .toUpperCase();
+        const candidateAssignments = await CourseAssignment.find({
+          facultyId: req.user._id,
+          category,
+          semester: Number(semester),
+          courseCode: lookupCode,
+        });
+        const deptMatched = candidateAssignments.filter(
+          (a) =>
+            doDepartmentsMatch(a.department, department) ||
+            doDepartmentsMatch(a.departmentName, department) ||
+            (departmentName && doDepartmentsMatch(a.department, departmentName)) ||
+            (submission &&
+              (doDepartmentsMatch(a.department, submission.department) ||
+                doDepartmentsMatch(a.departmentName, submission.department)))
+        );
+        const branchMatched = deptMatched.filter((a) => {
+          const targetId = getCanonicalDeptId(a.targetBranch || '');
+          const desiredBranch = reqTargetBranchId || getCanonicalDeptId(submission?.targetBranch || '');
+          return desiredBranch ? targetId === desiredBranch : targetId === '';
+        });
+        const pool = branchMatched.length > 0 ? branchMatched : deptMatched;
+        matchedAssignment =
+          pool.find((a) => schemeId && String(a.schemeId) === String(schemeId)) ||
+          pool[0] ||
+          null;
+      }
 
       if (!submission && !matchedAssignment) {
         return res.status(403).json({
@@ -319,6 +364,23 @@ router.post('/save', requireAuth, async (req, res) => {
       };
     }
 
+    const effectiveBranch = matchedAssignment
+      ? {
+          id: matchedAssignment.targetBranch || '',
+          name:
+            matchedAssignment.targetBranchName ||
+            resolveTargetBranch(matchedAssignment.targetBranch)?.name ||
+            '',
+        }
+      : {
+          id: reqTargetBranchId || submission?.targetBranch || '',
+          name:
+            (resolvedReqBranch && resolvedReqBranch.name) ||
+            targetBranchName ||
+            submission?.targetBranchName ||
+            '',
+        };
+
     const newStatus = submitToHOD ? 'submitted_to_hod' : submission?.status === 'revision_requested' ? 'revision_requested' : 'draft';
 
     if (submission) {
@@ -328,28 +390,18 @@ router.post('/save', requireAuth, async (req, res) => {
       submission.schemeId = schemeId || submission.schemeId;
       submission.year = year;
 
-      if (req.user.role === 'faculty' && (matchedAssignment || submission.isCommon)) {
-        if (matchedAssignment) {
-          submission.courseCode = matchedAssignment.courseCode;
-          submission.courseTitle = matchedAssignment.courseTitle;
-          submission.ownerDepartment = matchedAssignment.ownerDepartment || matchedAssignment.department;
-          submission.isCommon = Boolean(matchedAssignment.isCommon);
-          submission.appliesTo = Array.isArray(matchedAssignment.appliesTo)
-            ? [...matchedAssignment.appliesTo]
-            : [];
-          submission.teachingDeptCode =
-            matchedAssignment.teachingDeptCode || (submission.isCommon ? BSH_CODE : '');
-          submission.branchVariants = Array.isArray(matchedAssignment.branchVariants)
-            ? matchedAssignment.branchVariants.map((v) => ({
-                departmentId: v.departmentId,
-                courseCode: v.courseCode,
-                courseTitle: v.courseTitle,
-              }))
-            : [];
-          if (matchedAssignment.reviewerHodId || matchedAssignment.assignedBy) {
-            submission.reviewerHodId =
-              matchedAssignment.reviewerHodId || matchedAssignment.assignedBy;
-          }
+      if (req.user.role === 'faculty' && matchedAssignment) {
+        submission.assignmentId = matchedAssignment._id;
+        submission.courseCode = matchedAssignment.courseCode;
+        submission.courseTitle = matchedAssignment.courseTitle;
+        submission.ownerDepartment = matchedAssignment.ownerDepartment || matchedAssignment.department;
+        submission.targetBranch = effectiveBranch.id;
+        submission.targetBranchName = effectiveBranch.name;
+        submission.teachingDeptCode =
+          matchedAssignment.teachingDeptCode || deptMeta?.code || submission.teachingDeptCode || '';
+        if (matchedAssignment.reviewerHodId || matchedAssignment.assignedBy) {
+          submission.reviewerHodId =
+            matchedAssignment.reviewerHodId || matchedAssignment.assignedBy;
         }
         submission.syllabusData = {
           ...effectiveSyllabusData,
@@ -362,6 +414,10 @@ router.post('/save', requireAuth, async (req, res) => {
         submission.syllabusData = effectiveSyllabusData;
         if (!submission.ownerDepartment) {
           submission.ownerDepartment = canonicalDept.id || submission.department;
+        }
+        if (effectiveBranch.id && !submission.targetBranch) {
+          submission.targetBranch = effectiveBranch.id;
+          submission.targetBranchName = effectiveBranch.name;
         }
       }
 
@@ -383,20 +439,10 @@ router.post('/save', requireAuth, async (req, res) => {
         courseCode: finalCourseCode,
         courseTitle: finalCourseTitle,
         ownerDepartment: matchedAssignment?.ownerDepartment || canonicalDept.id || department,
-        isCommon: matchedAssignment ? Boolean(matchedAssignment.isCommon) : false,
-        appliesTo:
-          matchedAssignment?.isCommon && Array.isArray(matchedAssignment.appliesTo)
-            ? [...matchedAssignment.appliesTo]
-            : [],
+        assignmentId: matchedAssignment?._id || undefined,
+        targetBranch: effectiveBranch.id,
+        targetBranchName: effectiveBranch.name,
         teachingDeptCode: matchedAssignment?.teachingDeptCode || deptMeta?.code || '',
-        branchVariants:
-          matchedAssignment?.isCommon && Array.isArray(matchedAssignment.branchVariants)
-            ? matchedAssignment.branchVariants.map((v) => ({
-                departmentId: v.departmentId,
-                courseCode: v.courseCode,
-                courseTitle: v.courseTitle,
-              }))
-            : [],
         reviewerHodId:
           matchedAssignment?.reviewerHodId || matchedAssignment?.assignedBy || undefined,
         facultyId: req.user._id,
@@ -452,31 +498,6 @@ router.get('/submission/:id', requireAuth, async (req, res) => {
       .populate('facultyId', 'name email department');
     if (!submission) return res.status(404).json({ message: 'Course submission not found.' });
 
-    const fallbackHodBranch =
-      !req.query.branch &&
-      req.user?.role === 'hod' &&
-      req.user?.department &&
-      !isTeachingDepartment(req.user.department)
-        ? req.user.department
-        : '';
-    const branchId = getCanonicalDeptId(req.query.branch || fallbackHodBranch);
-    if (branchId && submission.isCommon && Array.isArray(submission.branchVariants)) {
-      const variant = submission.branchVariants.find(
-        (v) => getCanonicalDeptId(v.departmentId) === branchId
-      );
-      if (variant) {
-        const resolved = submission.toObject ? submission.toObject() : { ...submission };
-        resolved.courseCode = variant.courseCode || resolved.courseCode;
-        resolved.courseTitle = variant.courseTitle || resolved.courseTitle;
-        resolved.syllabusData = {
-          ...(resolved.syllabusData || {}),
-          code: variant.courseCode || resolved.syllabusData?.code || resolved.courseCode,
-          title: variant.courseTitle || resolved.syllabusData?.title || resolved.courseTitle,
-        };
-        return res.json(resolved);
-      }
-    }
-
     res.json(submission);
   } catch (err) {
     res.status(500).json({ message: 'Error loading course submission.' });
@@ -526,13 +547,20 @@ router.get('/my-submissions', requireAuth, async (req, res) => {
 // GET /api/syllabus/get-course - Load course data for studio
 router.get('/get-course', requireAuth, async (req, res) => {
   try {
-    const { category, deptId, sem, schemeId, courseCode } = req.query;
+    const { category, deptId, sem, schemeId, courseCode, branch, targetBranch } = req.query;
     const query = {
       department: deptId,
       semester: Number(sem),
     };
+    if (category) query.category = category;
+    if (schemeId) query.schemeId = schemeId;
     if (courseCode) query.courseCode = String(courseCode).trim();
     else query.facultyId = req.user._id;
+    const rawBranch = targetBranch || branch;
+    if (rawBranch) {
+      const resolvedBranch = resolveTargetBranch(rawBranch);
+      if (resolvedBranch?.id) query.targetBranch = resolvedBranch.id;
+    }
 
     const submission = await SyllabusSubmission.findOne(query).sort({ updatedAt: -1 });
     res.json(submission || null);
@@ -633,7 +661,7 @@ router.get('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
     const candidateSubs = await SyllabusSubmission.find({
       facultyId: { $in: facultyIds },
       semester: { $in: semesters },
-    }).select('_id department departmentName semester schemeId courseCode facultyId status');
+    }).select('_id assignmentId department departmentName targetBranch targetBranchName semester schemeId courseCode facultyId status');
 
     const enriched = deptAssignments.map((a) => {
       const sub = findMatchingSubmissionForAssignment(a, candidateSubs);
@@ -651,102 +679,19 @@ router.get('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
   }
 });
 
-function validateAndNormalizeBranchVariants(rawApplies, rawVariants, validTargetIds, courseCode) {
-  if (!Array.isArray(rawApplies) || rawApplies.length === 0) {
-    return {
-      error: `Common subject ${courseCode} requires at least one target branch in appliesTo.`,
-    };
-  }
-
-  const normalizedAppliesTo = [];
-  const seenTargets = new Set();
-  for (const rawTarget of rawApplies) {
-    const canonTarget = getCanonicalDeptId(rawTarget);
-    if (!canonTarget || !validTargetIds.includes(canonTarget)) {
-      return {
-        error: `Invalid target branch departmentId "${rawTarget}" for common subject ${courseCode}.`,
-      };
-    }
-    if (!seenTargets.has(canonTarget)) {
-      seenTargets.add(canonTarget);
-      normalizedAppliesTo.push(canonTarget);
-    }
-  }
-
-  if (!Array.isArray(rawVariants)) {
-    return {
-      error: `Common subject ${courseCode} requires branchVariants for every applicable branch.`,
-    };
-  }
-
-  const variantsByDept = new Map();
-  const seenVariantCodes = new Set();
-  for (const v of rawVariants) {
-    const vDept = getCanonicalDeptId(v?.departmentId);
-    if (!vDept || !validTargetIds.includes(vDept)) {
-      return {
-        error: `Invalid departmentId "${v?.departmentId || ''}" in branchVariants for ${courseCode}.`,
-      };
-    }
-    if (!seenTargets.has(vDept)) {
-      return {
-        error: `branchVariants contains "${vDept}" which is not in appliesTo for ${courseCode}.`,
-      };
-    }
-    if (variantsByDept.has(vDept)) {
-      return {
-        error: `Duplicate branchVariants entry for "${vDept}" in ${courseCode}.`,
-      };
-    }
-    const vCode = String(v?.courseCode || '').trim().toUpperCase();
-    const vTitle = String(v?.courseTitle || '').trim();
-    if (!vCode || !vTitle) {
-      return {
-        error: `branchVariants for "${vDept}" must include non-empty courseCode and courseTitle.`,
-      };
-    }
-    if (seenVariantCodes.has(vCode)) {
-      return {
-        error: `Duplicate variant course code "${vCode}" within assignment ${courseCode}.`,
-      };
-    }
-    seenVariantCodes.add(vCode);
-    variantsByDept.set(vDept, {
-      departmentId: vDept,
-      courseCode: vCode,
-      courseTitle: vTitle,
-    });
-  }
-
-  for (const targetId of normalizedAppliesTo) {
-    if (!variantsByDept.has(targetId)) {
-      return {
-        error: `Missing branchVariants entry for target branch "${targetId}" in ${courseCode}.`,
-      };
-    }
-  }
-
-  return {
-    appliesTo: normalizedAppliesTo,
-    branchVariants: normalizedAppliesTo.map((targetId) => variantsByDept.get(targetId)),
-  };
-}
-
 // POST /api/syllabus/hod/assignments - Assign one or more subjects to one approved faculty
 router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
   try {
     const {
       category = 'ug',
       department: reqDept,
+      targetBranch: topTargetBranch = '',
       scheme,
       schemeId,
       year,
       semester,
       facultyId,
       courses,
-      appliesTo: topAppliesTo,
-      branchVariants: topBranchVariants,
-      isCommon: reqIsCommon,
       allowOtherDepartment = false,
     } = req.body || {};
 
@@ -812,49 +757,41 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
     const isCrossDepartment =
       !doDepartmentsMatch(resolvedDept.id, faculty.department) &&
       !doDepartmentsMatch(resolvedDept.name, faculty.department);
-    const isCommonDept = isTeachingDepartment(resolvedDept.id);
-    if (reqIsCommon === true && !isCommonDept) {
-      return res.status(400).json({
-        message: `Only a common teaching department (${BSH_NAME}) can create common subject assignments.`,
-      });
-    }
-
-    const validTargetIds =
-      cat === 'pg'
-        ? ALL_DEPARTMENTS.filter((d) => d.id.startsWith('pg-')).map((d) => d.id)
-        : UG_BRANCH_IDS;
+    const requiresTargetBranch = isScienceHumanitiesDept(resolvedDept.id);
 
     const normalizedCourses = [];
-    const seenCodes = new Set();
+    const seenKeys = new Set();
+    const uniqueCodes = new Set();
     for (const row of courses) {
       const courseCode = String(row?.courseCode || '').trim().toUpperCase();
       const courseTitle = String(row?.courseTitle || '').trim();
       if (!courseCode || !courseTitle) {
         return res.status(400).json({ message: 'Every subject row must include both courseCode and courseTitle.' });
       }
-      if (seenCodes.has(courseCode)) {
-        return res.status(400).json({ message: `Duplicate course code in request: ${courseCode}.` });
-      }
-      seenCodes.add(courseCode);
 
-      let normalizedAppliesTo = [];
-      let normalizedBranchVariants = [];
-
-      if (isCommonDept) {
-        const rawApplies = row?.appliesTo ?? topAppliesTo;
-        const rawVariants = row?.branchVariants ?? topBranchVariants;
-        const validated = validateAndNormalizeBranchVariants(
-          rawApplies,
-          rawVariants,
-          validTargetIds,
-          courseCode
-        );
-        if (validated.error) {
-          return res.status(400).json({ message: validated.error });
-        }
-        normalizedAppliesTo = validated.appliesTo;
-        normalizedBranchVariants = validated.branchVariants;
+      const rawTargetBranch = row?.targetBranch !== undefined ? row.targetBranch : topTargetBranch;
+      const resolvedBranch = resolveTargetBranch(rawTargetBranch);
+      if (resolvedBranch === null) {
+        return res.status(400).json({
+          message: `Invalid target branch "${rawTargetBranch}" for ${courseCode}.`,
+        });
       }
+      if (requiresTargetBranch && (!resolvedBranch.id || isScienceHumanitiesDept(resolvedBranch.id))) {
+        return res.status(400).json({
+          message: `Please select a valid target engineering/programme branch (e.g. CSE, ISE, ECE, EEE, Mechanical, Civil, Chemical, AIML) for ${courseCode}.`,
+        });
+      }
+
+      const dedupKey = `${courseCode}::${resolvedBranch.id}`;
+      if (seenKeys.has(dedupKey)) {
+        return res.status(400).json({
+          message: resolvedBranch.id
+            ? `Duplicate assignment in request: ${courseCode} for ${resolvedBranch.name || resolvedBranch.id}.`
+            : `Duplicate course code in request: ${courseCode}.`,
+        });
+      }
+      seenKeys.add(dedupKey);
+      uniqueCodes.add(courseCode);
 
       const rawCredits = row?.credits;
       const parsedCredits =
@@ -865,10 +802,10 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
       normalizedCourses.push({
         courseCode,
         courseTitle,
+        targetBranch: resolvedBranch.id,
+        targetBranchName: resolvedBranch.name,
         ltp: row?.ltp !== undefined ? String(row.ltp).trim() : '',
         credits: parsedCredits,
-        appliesTo: normalizedAppliesTo,
-        branchVariants: normalizedBranchVariants,
       });
     }
 
@@ -876,13 +813,11 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
       category: cat,
       schemeId: normSchemeId,
       semester: semNum,
-      courseCode: { $in: Array.from(seenCodes) },
+      courseCode: { $in: Array.from(uniqueCodes) },
     });
 
     const deptMeta = getDeptMetaById(resolvedDept.id);
-    const defaultTeachingCode = isCommonDept
-      ? BSH_CODE
-      : deptMeta?.code || resolvedDept.id.toUpperCase();
+    const defaultTeachingCode = deptMeta?.code || resolvedDept.id.toUpperCase();
 
     const created = [];
     const skipped = [];
@@ -891,15 +826,19 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
       const existing = existingList.find(
         (ex) =>
           ex.courseCode === c.courseCode &&
+          getCanonicalDeptId(ex.targetBranch || '') === c.targetBranch &&
           (doDepartmentsMatch(ex.department, resolvedDept.id) ||
             doDepartmentsMatch(ex.departmentName, resolvedDept.id))
       );
 
       if (existing) {
+        const branchNote = c.targetBranch ? ` for ${c.targetBranchName || c.targetBranch.toUpperCase()}` : '';
         skipped.push({
           courseCode: c.courseCode,
           courseTitle: c.courseTitle,
-          reason: `already assigned to ${existing.facultyName || 'another faculty'}; use Reassign`,
+          targetBranch: c.targetBranch,
+          targetBranchName: c.targetBranchName,
+          reason: `already assigned${branchNote} to ${existing.facultyName || 'another faculty'}; use Reassign`,
         });
         continue;
       }
@@ -909,6 +848,8 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
           category: cat,
           department: resolvedDept.id,
           departmentName: resolvedDept.name || resolvedDept.id,
+          targetBranch: c.targetBranch,
+          targetBranchName: c.targetBranchName,
           scheme: normScheme,
           schemeId: normSchemeId,
           year: Number(year) || Math.ceil(semNum / 2),
@@ -918,10 +859,7 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
           ltp: c.ltp,
           credits: c.credits,
           ownerDepartment: resolvedDept.id,
-          isCommon: isCommonDept,
-          appliesTo: isCommonDept ? c.appliesTo : [],
           teachingDeptCode: defaultTeachingCode,
-          branchVariants: isCommonDept ? c.branchVariants : [],
           facultyId: faculty._id,
           facultyName: faculty.name,
           facultyEmail: faculty.email,
@@ -937,15 +875,19 @@ router.post('/hod/assignments', requireAuth, requireHOD, async (req, res) => {
         if (insertErr?.code === 11000) {
           const dup = await CourseAssignment.findOne({
             department: resolvedDept.id,
+            targetBranch: c.targetBranch,
             category: cat,
             schemeId: normSchemeId,
             semester: semNum,
             courseCode: c.courseCode,
           });
+          const branchNote = c.targetBranch ? ` for ${c.targetBranchName || c.targetBranch.toUpperCase()}` : '';
           skipped.push({
             courseCode: c.courseCode,
             courseTitle: c.courseTitle,
-            reason: `already assigned to ${dup?.facultyName || 'another faculty'}; use Reassign`,
+            targetBranch: c.targetBranch,
+            targetBranchName: c.targetBranchName,
+            reason: `already assigned${branchNote} to ${dup?.facultyName || 'another faculty'}; use Reassign`,
           });
         } else {
           throw insertErr;
@@ -1058,288 +1000,6 @@ router.patch('/hod/assignments/:id/reassign', requireAuth, requireHOD, async (re
   } catch (err) {
     console.error('Error reassigning assignment:', err);
     res.status(500).json({ message: err.message || 'Error reassigning subject.' });
-  }
-});
-
-// PATCH /api/syllabus/hod/assignments/:id/variants - Update branch variants for a common subject
-router.patch('/hod/assignments/:id/variants', requireAuth, requireHOD, async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { appliesTo, branchVariants } = req.body || {};
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({ message: 'Invalid assignment ID.' });
-    }
-
-    const assignment = await CourseAssignment.findById(id);
-    if (!assignment) {
-      return res.status(404).json({ message: 'Assignment not found.' });
-    }
-
-    if (!assignment.isCommon && !isTeachingDepartment(assignment.ownerDepartment || assignment.department)) {
-      return res.status(400).json({ message: 'Branch variants are only applicable to common subjects.' });
-    }
-
-    const isAuthorized =
-      req.user.role === 'admin' ||
-      doDepartmentsMatch(req.user.department, assignment.department) ||
-      doDepartmentsMatch(req.user.department, assignment.departmentName);
-    if (!isAuthorized) {
-      return res.status(403).json({
-        message: `Permission denied: As HOD of ${req.user.department}, you can only edit assignments in your own department.`,
-      });
-    }
-
-    const validTargetIds =
-      assignment.category === 'pg'
-        ? ALL_DEPARTMENTS.filter((d) => d.id.startsWith('pg-')).map((d) => d.id)
-        : UG_BRANCH_IDS;
-
-    const validated = validateAndNormalizeBranchVariants(
-      appliesTo,
-      branchVariants,
-      validTargetIds,
-      assignment.courseCode
-    );
-    if (validated.error) {
-      return res.status(400).json({ message: validated.error });
-    }
-
-    assignment.appliesTo = validated.appliesTo;
-    assignment.branchVariants = validated.branchVariants;
-    await assignment.save();
-
-    const candidateSubs = await SyllabusSubmission.find({
-      facultyId: assignment.facultyId,
-      semester: assignment.semester,
-    });
-    const submission = findMatchingSubmissionForAssignment(assignment, candidateSubs);
-    if (submission) {
-      submission.appliesTo = validated.appliesTo;
-      submission.branchVariants = validated.branchVariants;
-      await submission.save();
-    }
-
-    res.json({
-      success: true,
-      assignment: {
-        ...assignment.toObject(),
-        status: submission ? submission.status : 'not_started',
-        submissionId: submission ? submission._id : null,
-      },
-      message: `Branch codes and titles updated for ${assignment.courseCode}.`,
-    });
-  } catch (err) {
-    console.error('Error updating common branch variants:', err);
-    res.status(500).json({ message: err.message || 'Error updating branch variants.' });
-  }
-});
-
-// PATCH /api/syllabus/hod/common-preview/:submissionId - Allow HOD to edit BSH/common subject (or branch variant) in preview
-router.patch('/hod/common-preview/:submissionId', requireAuth, requireHOD, async (req, res) => {
-  try {
-    const { submissionId } = req.params;
-    const { branch, courseCode, courseTitle, syllabusData } = req.body || {};
-
-    if (!mongoose.Types.ObjectId.isValid(submissionId)) {
-      return res.status(400).json({ message: 'Invalid submission ID.' });
-    }
-
-    const submission = await SyllabusSubmission.findById(submissionId);
-    if (!submission) {
-      return res.status(404).json({ message: 'Course submission not found.' });
-    }
-
-    const isCommonSub =
-      Boolean(submission.isCommon) ||
-      isTeachingDepartment(submission.ownerDepartment || submission.department);
-    if (!isCommonSub) {
-      return res.status(403).json({
-        message: 'Only BSH (common) subjects can be edited from the official preview.',
-      });
-    }
-
-    const trimmedCode = String(courseCode || '').trim().toUpperCase();
-    const trimmedTitle = String(courseTitle || '').trim();
-    if (!trimmedCode || !trimmedTitle) {
-      return res.status(400).json({ message: 'Course Code and Course Title are required.' });
-    }
-
-    const isBshHod =
-      req.user.role === 'admin' || isTeachingDepartment(req.user.department);
-    const reqBranchId = branch ? getCanonicalDeptId(branch) : '';
-
-    if (!isBshHod) {
-      const targetBranchId = getCanonicalDeptId(req.user.department);
-      if (!targetBranchId) {
-        return res.status(403).json({ message: 'Department not resolved for your HOD account.' });
-      }
-      if (reqBranchId && reqBranchId !== targetBranchId) {
-        return res.status(403).json({
-          message: 'Permission denied: you can only edit your own branch code and title.',
-        });
-      }
-      const applies = (submission.appliesTo || []).map(getCanonicalDeptId);
-      if (!applies.includes(targetBranchId)) {
-        return res.status(403).json({
-          message: 'This common subject does not apply to your department.',
-        });
-      }
-
-      const nextVariants = (submission.branchVariants || []).map((v) => ({
-        departmentId: getCanonicalDeptId(v.departmentId),
-        courseCode: String(v.courseCode || '').trim().toUpperCase(),
-        courseTitle: String(v.courseTitle || '').trim(),
-      }));
-      const duplicateOther = nextVariants.find(
-        (v) => v.departmentId !== targetBranchId && v.courseCode === trimmedCode
-      );
-      if (duplicateOther) {
-        return res.status(400).json({
-          message: `Duplicate course code "${trimmedCode}" already used by branch "${duplicateOther.departmentId}".`,
-        });
-      }
-
-      const idx = nextVariants.findIndex((v) => v.departmentId === targetBranchId);
-      if (idx >= 0) {
-        nextVariants[idx] = {
-          departmentId: targetBranchId,
-          courseCode: trimmedCode,
-          courseTitle: trimmedTitle,
-        };
-      } else {
-        nextVariants.push({
-          departmentId: targetBranchId,
-          courseCode: trimmedCode,
-          courseTitle: trimmedTitle,
-        });
-      }
-
-      submission.branchVariants = nextVariants;
-      await submission.save();
-
-      const relatedAssignments = await CourseAssignment.find({
-        facultyId: submission.facultyId,
-        semester: submission.semester,
-        isCommon: true,
-      });
-      for (const a of relatedAssignments) {
-        if (findMatchingSubmissionForAssignment(a, [submission])) {
-          a.branchVariants = nextVariants;
-          await a.save();
-        }
-      }
-
-      const resolvedObj = submission.toObject ? submission.toObject() : { ...submission };
-      resolvedObj.courseCode = trimmedCode;
-      resolvedObj.courseTitle = trimmedTitle;
-      resolvedObj.syllabusData = {
-        ...(resolvedObj.syllabusData || {}),
-        code: trimmedCode,
-        title: trimmedTitle,
-      };
-      return res.json({
-        success: true,
-        submission: resolvedObj,
-        message: `Updated ${targetBranchId.toUpperCase()} course details to ${trimmedCode} — ${trimmedTitle}.`,
-      });
-    }
-
-    // BSH HOD (or Admin): if targeting a specific branch, update that variant; otherwise update base common submission
-    if (reqBranchId && !isTeachingDepartment(reqBranchId)) {
-      const nextVariants = (submission.branchVariants || []).map((v) => ({
-        departmentId: getCanonicalDeptId(v.departmentId),
-        courseCode: String(v.courseCode || '').trim().toUpperCase(),
-        courseTitle: String(v.courseTitle || '').trim(),
-      }));
-      const idx = nextVariants.findIndex((v) => v.departmentId === reqBranchId);
-      if (idx >= 0) {
-        nextVariants[idx] = {
-          departmentId: reqBranchId,
-          courseCode: trimmedCode,
-          courseTitle: trimmedTitle,
-        };
-      } else {
-        nextVariants.push({
-          departmentId: reqBranchId,
-          courseCode: trimmedCode,
-          courseTitle: trimmedTitle,
-        });
-      }
-      submission.branchVariants = nextVariants;
-      await submission.save();
-
-      const relatedAssignments = await CourseAssignment.find({
-        facultyId: submission.facultyId,
-        semester: submission.semester,
-        isCommon: true,
-      });
-      for (const a of relatedAssignments) {
-        if (findMatchingSubmissionForAssignment(a, [submission])) {
-          a.branchVariants = nextVariants;
-          await a.save();
-        }
-      }
-
-      const resolvedObj = submission.toObject ? submission.toObject() : { ...submission };
-      resolvedObj.courseCode = trimmedCode;
-      resolvedObj.courseTitle = trimmedTitle;
-      resolvedObj.syllabusData = {
-        ...(resolvedObj.syllabusData || {}),
-        code: trimmedCode,
-        title: trimmedTitle,
-      };
-      return res.json({
-        success: true,
-        submission: resolvedObj,
-        message: `Updated ${reqBranchId.toUpperCase()} variant to ${trimmedCode} — ${trimmedTitle}.`,
-      });
-    }
-
-    const oldCode = submission.courseCode;
-    const baseData =
-      syllabusData && typeof syllabusData === 'object'
-        ? isScheme2026Id(submission.schemeId)
-          ? normalizeSyllabus2026(syllabusData)
-          : syllabusData
-        : submission.syllabusData || {};
-    submission.courseCode = trimmedCode;
-    submission.courseTitle = trimmedTitle;
-    submission.syllabusData = {
-      ...baseData,
-      code: trimmedCode,
-      title: trimmedTitle,
-    };
-    await submission.save();
-
-    const relatedAssignments = await CourseAssignment.find({
-      facultyId: submission.facultyId,
-      semester: submission.semester,
-      isCommon: true,
-    });
-    const matchedAssignment = relatedAssignments.find(
-      (a) => String(a.courseCode || '').trim().toUpperCase() === String(oldCode || '').trim().toUpperCase()
-    );
-    if (matchedAssignment) {
-      matchedAssignment.courseTitle = trimmedTitle;
-      if (trimmedCode !== oldCode) {
-        matchedAssignment.courseCode = trimmedCode;
-      }
-      try {
-        await matchedAssignment.save();
-      } catch {
-        // Ignore unique index collision if another assignment already holds trimmedCode
-      }
-    }
-
-    res.json({
-      success: true,
-      submission,
-      message: `Updated common subject ${trimmedCode} — ${trimmedTitle}.`,
-    });
-  } catch (err) {
-    console.error('Error updating common subject in preview:', err);
-    res.status(500).json({ message: err.message || 'Error updating common subject.' });
   }
 });
 
@@ -1466,7 +1126,7 @@ router.get('/hod/outgoing-assignments', requireAuth, requireHOD, async (req, res
     const candidateSubs = await SyllabusSubmission.find({
       facultyId: { $in: facultyIds },
       semester: { $in: semesters },
-    }).select('_id department departmentName semester schemeId courseCode facultyId status');
+    }).select('_id assignmentId department departmentName targetBranch targetBranchName semester schemeId courseCode facultyId status');
 
     const enriched = outgoing.map((a) => {
       const normalized = {
@@ -1595,15 +1255,9 @@ router.get('/hod/submissions', requireAuth, requireHOD, async (req, res) => {
     }
     if (schemeId && schemeId !== 'all') filter.schemeId = schemeId;
 
-    let submissions = await SyllabusSubmission.find(filter)
+    const submissions = await SyllabusSubmission.find(filter)
       .populate('facultyId', 'name email department')
       .sort({ semester: 1, courseCode: 1 });
-
-    if (dept && !isTeachingDepartment(dept)) {
-      submissions = submissions.filter(
-        (s) => !(s.isCommon && isTeachingDepartment(s.ownerDepartment || s.department))
-      );
-    }
 
     res.json(submissions);
   } catch (err) {
@@ -1612,95 +1266,18 @@ router.get('/hod/submissions', requireAuth, requireHOD, async (req, res) => {
   }
 });
 
-// GET /api/syllabus/hod/common-courses - Approved common courses applicable to branch HOD
-router.get('/hod/common-courses', requireAuth, requireHOD, async (req, res) => {
-  try {
-    const { category = 'ug', schemeId, semester, year, department } = req.query;
-    const rawDept = department || req.user.department;
-    const targetDeptId = getCanonicalDeptId(rawDept);
-
-    if (!targetDeptId || isTeachingDepartment(targetDeptId)) {
-      return res.json([]);
-    }
-
-    const filter = {
-      isCommon: true,
-      status: 'approved_by_hod',
-    };
-    if (category && category !== 'all') filter.category = category;
-    if (schemeId && schemeId !== 'all') filter.schemeId = schemeId;
-    if (semester && semester !== 'all' && !isNaN(Number(semester))) {
-      filter.semester = Number(semester);
-    } else if (year && year !== 'all' && !isNaN(Number(year))) {
-      const yr = Number(year);
-      const sems = yr === 1 ? [1, 2] : yr === 2 ? [3, 4] : yr === 4 ? [7, 8] : [5, 6];
-      filter.semester = { $in: sems };
-    }
-
-    const commonSubs = await SyllabusSubmission.find(filter)
-      .populate('facultyId', 'name email department')
-      .sort({ semester: 1, courseCode: 1 });
-
-    const applicable = commonSubs
-      .filter((sub) => {
-        if (!isTeachingDepartment(sub.ownerDepartment || sub.department)) return false;
-        const targets = Array.isArray(sub.appliesTo) ? sub.appliesTo : [];
-        return targets.some((t) => getCanonicalDeptId(t) === targetDeptId);
-      })
-      .map((sub) => {
-        const variant = (sub.branchVariants || []).find(
-          (v) => getCanonicalDeptId(v.departmentId) === targetDeptId
-        );
-        const resolvedCode = (variant && variant.courseCode) || sub.courseCode;
-        const resolvedTitle = (variant && variant.courseTitle) || sub.courseTitle;
-        const teachingDept = sub.teachingDeptCode || BSH_CODE;
-
-        return {
-          _id: sub._id,
-          category: sub.category,
-          department: targetDeptId,
-          ownerDepartment: sub.ownerDepartment || BSH_ID,
-          teachingDeptCode: teachingDept,
-          teachingDept,
-          isCommon: true,
-          scheme: sub.scheme,
-          schemeId: sub.schemeId,
-          year: sub.year,
-          semester: sub.semester,
-          courseCode: resolvedCode,
-          courseTitle: resolvedTitle,
-          baseCourseCode: sub.courseCode,
-          baseCourseTitle: sub.courseTitle,
-          facultyId: sub.facultyId,
-          facultyName: sub.facultyName,
-          facultyEmail: sub.facultyEmail,
-          status: sub.status,
-          syllabusData: {
-            ...sub.syllabusData,
-            code: resolvedCode,
-            title: resolvedTitle,
-            teachingDept,
-          },
-        };
-      })
-      .sort((a, b) => Number(a.semester) - Number(b.semester) || (a.courseCode || '').localeCompare(b.courseCode || ''));
-
-    res.json(applicable);
-  } catch (err) {
-    console.error('Error loading common courses:', err);
-    res.status(500).json({ message: 'Error loading common courses.' });
-  }
-});
-
 function isSubmissionAuthorizedForHod(reqUser, submission) {
   if (reqUser.role === 'admin') return true;
-  if (submission.reviewerHodId) {
-    return String(submission.reviewerHodId) === String(reqUser._id);
-  }
-  return (
+  if (
     doDepartmentsMatch(reqUser.department, submission.department) ||
     doDepartmentsMatch(reqUser.department, submission.departmentName)
-  );
+  ) {
+    return true;
+  }
+  if (!submission.department && !submission.departmentName && submission.reviewerHodId) {
+    return String(submission.reviewerHodId) === String(reqUser._id);
+  }
+  return false;
 }
 
 // PATCH /api/syllabus/hod/review/:id - HOD approves or requests revision
@@ -1808,17 +1385,6 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
       });
     }
 
-    if (
-      isTeachingDepartment(department) ||
-      isTeachingDepartment(departmentName) ||
-      (req.user.role !== 'admin' && isTeachingDepartment(req.user.department))
-    ) {
-      return res.status(403).json({
-        message: 'Common teaching departments do not compile department syllabus books. Branch HODs import common subjects into their branch books.',
-      });
-    }
-
-    const canonicalDeptId = resolveCanonicalDepartment(department, category).id;
     const isYearWise = semester === 'all' || semester === 0 || semester === '0' || Array.isArray(req.body.semesters);
     const yrNum = Number(year) || 1;
     const semsForYear = yrNum === 1 ? [1, 2] : yrNum === 2 ? [3, 4] : yrNum === 4 ? [7, 8] : [5, 6];
@@ -1828,159 +1394,61 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
         ? semsForYear
         : [Number(semester)];
 
-    // Validate optional commonSubmissionIds
-    const hasCommonParam = req.body.commonSubmissionIds !== undefined;
-    let commonDocs = [];
-    if (hasCommonParam) {
-      if (!Array.isArray(req.body.commonSubmissionIds)) {
-        return res.status(400).json({ message: 'commonSubmissionIds must be an array.' });
-      }
-      const uniqueCommonIds = Array.from(new Set(req.body.commonSubmissionIds.map(String)));
-      for (const cid of uniqueCommonIds) {
-        if (!mongoose.Types.ObjectId.isValid(cid)) {
-          return res.status(400).json({ message: `Invalid common submission ID: ${cid}` });
-        }
-      }
-      if (uniqueCommonIds.length > 0) {
-        commonDocs = await SyllabusSubmission.find({ _id: { $in: uniqueCommonIds } }).sort({
-          semester: 1,
-          courseCode: 1,
-        });
-        if (commonDocs.length !== uniqueCommonIds.length) {
-          return res.status(400).json({ message: 'One or more selected common subjects were not found.' });
-        }
-        for (const c of commonDocs) {
-          if (c.status !== 'approved_by_hod') {
-            return res.status(400).json({
-              message: `Common subject ${c.courseCode} must be approved by its HOD before importing.`,
-            });
-          }
-          if (!c.isCommon || !isTeachingDepartment(c.ownerDepartment || c.department)) {
-            return res.status(400).json({
-              message: `Submission ${c.courseCode} is not a common teaching-department course.`,
-            });
-          }
-          if (category && c.category && c.category !== category) {
-            return res.status(400).json({
-              message: `Common subject ${c.courseCode} category (${c.category}) does not match book category (${category}).`,
-            });
-          }
-          if (schemeId && c.schemeId && String(c.schemeId) !== String(schemeId)) {
-            return res.status(400).json({
-              message: `Common subject ${c.courseCode} belongs to scheme ${c.schemeId}, not ${schemeId}.`,
-            });
-          }
-          if (!targetSemesters.includes(Number(c.semester))) {
-            return res.status(400).json({
-              message: `Common subject ${c.courseCode} (Semester ${c.semester}) does not belong to target semester(s) ${targetSemesters.join(', ')}.`,
-            });
-          }
-          const appliesToTarget = (c.appliesTo || []).some(
-            (d) => getCanonicalDeptId(d) === canonicalDeptId
-          );
-          if (!appliesToTarget) {
-            return res.status(400).json({
-              message: `Common subject ${c.courseCode} does not apply to department ${department}.`,
-            });
-          }
-        }
-      }
-    }
-
     // 1. Fetch courses approved by HOD for this department + semester(s)
-    const explicitEmptyOwnWithCommon =
-      Array.isArray(req.body.selectedCodes) &&
-      req.body.selectedCodes.length === 0 &&
-      commonDocs.length > 0;
-
-    let approvedCourses = [];
-    if (!explicitEmptyOwnWithCommon) {
-      const filter = {
-        ...(buildDepartmentFilter(department) || {}),
-        status: 'approved_by_hod',
-      };
-      if (Array.isArray(req.body.selectedCodes) && req.body.selectedCodes.length > 0) {
-        filter.courseCode = { $in: req.body.selectedCodes };
-      }
-      if (isYearWise) {
-        filter.semester = { $in: targetSemesters };
-      } else {
-        filter.semester = Number(semester);
-      }
-      approvedCourses = await SyllabusSubmission.find(filter).sort({ semester: 1, courseCode: 1 });
-      approvedCourses = approvedCourses.filter(
-        (c) => !(c.isCommon && isTeachingDepartment(c.ownerDepartment || c.department))
+    const filter = {
+      ...(buildDepartmentFilter(department) || {}),
+      status: 'approved_by_hod',
+    };
+    if (Array.isArray(req.body.selectedSubmissionIds) && req.body.selectedSubmissionIds.length > 0) {
+      const validIds = req.body.selectedSubmissionIds.filter((id) =>
+        mongoose.Types.ObjectId.isValid(id)
       );
+      if (validIds.length > 0) {
+        filter._id = { $in: validIds };
+      }
+    } else if (Array.isArray(req.body.selectedCodes) && req.body.selectedCodes.length > 0) {
+      filter.courseCode = { $in: req.body.selectedCodes };
     }
+    if (isYearWise) {
+      filter.semester = { $in: targetSemesters };
+    } else {
+      filter.semester = Number(semester);
+    }
+    const approvedCourses = await SyllabusSubmission.find(filter).sort({ semester: 1, courseCode: 1 });
 
-    if (approvedCourses.length === 0 && commonDocs.length === 0) {
+    if (approvedCourses.length === 0) {
       return res.status(400).json({
         message: 'No approved course syllabi found for the selected semester(s). Please approve faculty submissions first.',
       });
     }
 
     const is2026Book = isScheme2026Id(schemeId);
-    const ownCourseIds = approvedCourses.map((c) => c._id);
-    const ownMerged = approvedCourses.map((c) => {
-      const base = {
-        ...c.syllabusData,
-        semester: c.semester,
-        courseCode: c.courseCode,
-        code: c.courseCode,
-        courseTitle: c.courseTitle,
-        title: c.courseTitle,
-      };
-      if (!is2026Book) return base;
-      const ownerId = c.ownerDepartment || c.department;
-      const ownerMeta = getDeptMetaById(ownerId);
-      return {
-        ...base,
-        schemeId: c.schemeId || schemeId,
-        ownerDepartment: ownerId,
-        teachingDeptName:
-          ownerMeta?.name || c.departmentName || departmentName || '',
-      };
-    });
-
-    const importedCommon = [];
-    const commonMerged = commonDocs.map((c) => {
-      const variant = (c.branchVariants || []).find(
-        (v) => getCanonicalDeptId(v.departmentId) === canonicalDeptId
-      );
-      const resolvedCode = (variant && variant.courseCode) || c.courseCode;
-      const resolvedTitle = (variant && variant.courseTitle) || c.courseTitle;
-      const resolvedTeachingDept = c.teachingDeptCode || BSH_CODE;
-      const ownerMeta = getDeptMetaById(c.ownerDepartment || BSH_ID);
-
-      importedCommon.push({
-        submissionId: c._id,
-        courseCode: resolvedCode,
-        ownerDepartment: c.ownerDepartment || BSH_ID,
-      });
-
-      const baseCommon = {
-        ...c.syllabusData,
-        semester: c.semester,
-        courseCode: resolvedCode,
-        code: resolvedCode,
-        courseTitle: resolvedTitle,
-        title: resolvedTitle,
-        teachingDept: resolvedTeachingDept,
-        isCommon: true,
-        ownerDepartment: c.ownerDepartment || BSH_ID,
-      };
-      if (!is2026Book) return baseCommon;
-      return {
-        ...baseCommon,
-        schemeId: c.schemeId || schemeId,
-        teachingDeptName: ownerMeta?.name || c.departmentName || BSH_NAME,
-      };
-    });
-
-    const courseIds = [...ownCourseIds, ...commonDocs.map((c) => c._id)];
-    const mergedData = [...ownMerged, ...commonMerged].sort(
-      (a, b) => Number(a.semester) - Number(b.semester)
-    );
+    const courseIds = approvedCourses.map((c) => c._id);
+    const mergedData = approvedCourses
+      .map((c) => {
+        const ownerId = c.ownerDepartment || c.department;
+        const ownerMeta = getDeptMetaById(ownerId);
+        const base = {
+          ...c.syllabusData,
+          semester: c.semester,
+          courseCode: c.courseCode,
+          code: c.courseCode,
+          courseTitle: c.courseTitle,
+          title: c.courseTitle,
+          targetBranch: c.targetBranch || '',
+          targetBranchName: c.targetBranchName || '',
+          teachingDept: ownerMeta?.code || c.teachingDeptCode || '',
+        };
+        if (!is2026Book) return base;
+        return {
+          ...base,
+          schemeId: c.schemeId || schemeId,
+          ownerDepartment: ownerId,
+          teachingDeptName:
+            ownerMeta?.name || c.departmentName || departmentName || '',
+        };
+      })
+      .sort((a, b) => Number(a.semester) - Number(b.semester));
 
     // 2. Check for existing DepartmentBook
     const bookLookup = {
@@ -2029,7 +1497,6 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
         book.preContent = { ...book.preContent, ...preContent };
       }
       book.courseSubmissions = courseIds;
-      book.importedCommon = importedCommon;
       book.mergedSyllabusData = mergedData;
       // keep draft status unless explicitly submitted to admin
       await book.save();
@@ -2049,7 +1516,6 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
         hodName: req.user.name,
         preContent,
         courseSubmissions: courseIds,
-        importedCommon,
         mergedSyllabusData: mergedData,
         status: 'draft',
       });
@@ -2065,7 +1531,7 @@ router.post('/hod/merge-book', requireAuth, requireHOD, async (req, res) => {
       success: true,
       book: enrichedBook,
       courseCount: totalCourses,
-      message: `Successfully compiled ${totalCourses} subjects${importedCommon.length > 0 ? ` (including ${importedCommon.length} common)` : ''} with pre-content into Department Syllabus Book.`,
+      message: `Successfully compiled ${totalCourses} subjects with pre-content into Department Syllabus Book.`,
     });
   } catch (err) {
     console.error('Error merging department book:', err);
@@ -2089,16 +1555,6 @@ router.post('/hod/submit-to-admin/:bookId', requireAuth, requireHOD, async (req,
     if (!isAuthorized) {
       return res.status(403).json({
         message: `Permission denied: As HOD of ${req.user.department}, you can only submit syllabus books for your own department.`,
-      });
-    }
-
-    if (
-      isTeachingDepartment(book.department) ||
-      isTeachingDepartment(book.departmentName) ||
-      (req.user.role !== 'admin' && isTeachingDepartment(req.user.department))
-    ) {
-      return res.status(403).json({
-        message: 'Common teaching departments do not submit syllabus books to Admin.',
       });
     }
 
@@ -2131,7 +1587,6 @@ async function withPriorElectiveOffsets(
     DepartmentBook,
     SyllabusSubmission,
     buildDepartmentFilter,
-    isTeachingDepartment,
   });
   return plain;
 }
@@ -2149,7 +1604,6 @@ router.get('/hod/elective-offsets', requireAuth, requireHOD, async (req, res) =>
       DepartmentBook,
       SyllabusSubmission,
       buildDepartmentFilter,
-      isTeachingDepartment,
     });
     res.json(offsets);
   } catch (err) {

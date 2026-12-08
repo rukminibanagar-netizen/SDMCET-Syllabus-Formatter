@@ -1,4 +1,4 @@
-// Exactly 8 UG Departments (B.E.) under SDMCET
+// Exactly 12 UG Departments (B.E.) under SDMCET
 export const UG_DEPARTMENTS = [
   {
     id: "cse",
@@ -71,6 +71,42 @@ export const UG_DEPARTMENTS = [
     icon: "FlaskConical",
     description: "Department of Chemical Engineering",
     activeScheme: "2022 Scheme (Autonomous)"
+  },
+  {
+    id: "math",
+    code: "MATH",
+    name: "Mathematics",
+    degree: "B.E.",
+    icon: "Sigma",
+    description: "Department of Mathematics",
+    activeScheme: "2022 Scheme (Autonomous)"
+  },
+  {
+    id: "phy",
+    code: "PHY",
+    name: "Physics",
+    degree: "B.E.",
+    icon: "Atom",
+    description: "Department of Physics",
+    activeScheme: "2022 Scheme (Autonomous)"
+  },
+  {
+    id: "chemistry",
+    code: "CHY",
+    name: "Chemistry",
+    degree: "B.E.",
+    icon: "FlaskRound",
+    description: "Department of Chemistry",
+    activeScheme: "2022 Scheme (Autonomous)"
+  },
+  {
+    id: "uhv",
+    code: "UHV",
+    name: "Universal Human Values",
+    degree: "B.E.",
+    icon: "HeartHandshake",
+    description: "Department of Universal Human Values",
+    activeScheme: "2022 Scheme (Autonomous)"
   }
 ];
 
@@ -132,44 +168,31 @@ export const PG_DEPARTMENTS = [
   }
 ];
 
-// Single common (teaching-only) department for shared foundation/humanities courses
-export const COMMON_DEPARTMENT = {
-  id: "bsh",
-  code: "BSH",
-  name: "Basic Sciences & Humanities",
-  degree: "B.E.",
-  icon: "BookOpen",
-  description: "Department of Basic Sciences & Humanities",
-  isTeachingOnly: true,
-};
+export const SCIENCE_HUMANITIES_IDS = ["math", "phy", "chemistry", "uhv"];
 
-export const TEACHING_DEPARTMENTS = [COMMON_DEPARTMENT];
-
-export function isTeachingDepartment(id) {
+export function isBranchTargetedDepartment(id) {
   if (!id) return false;
   const s = String(id).toLowerCase().trim();
-  return (
-    s === COMMON_DEPARTMENT.id.toLowerCase() ||
-    s === COMMON_DEPARTMENT.code.toLowerCase() ||
-    s === COMMON_DEPARTMENT.name.toLowerCase() ||
-    s === "basic science & humanities"
+  const all = [...UG_DEPARTMENTS, ...PG_DEPARTMENTS];
+  const matched = all.find(
+    (d) => d.id.toLowerCase() === s || d.code.toLowerCase() === s || d.name.toLowerCase() === s
   );
+  return matched ? SCIENCE_HUMANITIES_IDS.includes(matched.id) : SCIENCE_HUMANITIES_IDS.includes(s);
 }
 
 export function getAnyDepartmentById(id) {
   if (!id) return null;
   const target = String(id).trim();
   const targetLower = target.toLowerCase();
-  const all = [...UG_DEPARTMENTS, ...PG_DEPARTMENTS, COMMON_DEPARTMENT];
-  const matched =
+  const all = [...UG_DEPARTMENTS, ...PG_DEPARTMENTS];
+  return (
     all.find((d) => d.id === target) ||
     all.find(
       (d) =>
         d.id.toLowerCase() === targetLower ||
         d.code.toLowerCase() === targetLower ||
         d.name.toLowerCase() === targetLower
-    );
-  if (matched) return matched;
-  if (targetLower === "basic science & humanities") return COMMON_DEPARTMENT;
-  return null;
+    ) ||
+    null
+  );
 }

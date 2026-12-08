@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { calculatePoPsoAverages, splitTrailingCoMapping } from '../services/syllabusParser';
+import { calculatePoPsoAverages } from '../services/syllabusParser';
 import { BOS_DEFAULT_FORMATTING } from '../constants/bosFormatting';
 import {
   isScheme2026,
@@ -271,7 +271,10 @@ export function formatBoSFooterLeft(footerLeft, course, schemeId) {
       else if (upper.includes('CIVIL')) deptCode = 'CV';
       else if (upper.includes('CHEMICAL')) deptCode = 'CH';
       else if (upper.includes('ARTIFICIAL') || upper.includes('AI')) deptCode = 'AIML';
-      else if (upper.includes('BASIC SCIENCE')) deptCode = 'BSH';
+      else if (upper.includes('MATHEMATICS')) deptCode = 'MATH';
+      else if (upper.includes('PHYSICS')) deptCode = 'PHY';
+      else if (upper.includes('CHEMISTRY')) deptCode = 'CHY';
+      else if (upper.includes('UNIVERSAL HUMAN VALUES')) deptCode = 'UHV';
     }
     deptCode = deptCode || 'DEPT';
 
@@ -349,12 +352,12 @@ export function cleanCoTextAndMappings(co) {
   let mod = co.moderate || '';
   let sli = co.slight || '';
 
-  const mapMatch = splitTrailingCoMapping(text);
+  const mapMatch = text.match(/^(.*?)\s+((?:[0-9, ]+)|-)\s+((?:[0-9, ]+)|-)\s+((?:[0-9, ]+)|-)\s*$/);
   if (mapMatch) {
-    text = mapMatch.text;
-    if (!sub || sub === '-') sub = mapMatch.substantial;
-    if (!mod || mod === '-') mod = mapMatch.moderate;
-    if (!sli || sli === '-') sli = mapMatch.slight;
+    text = mapMatch[1].trim();
+    if (!sub || sub === '-') sub = mapMatch[2].trim();
+    if (!mod || mod === '-') mod = mapMatch[3].trim();
+    if (!sli || sli === '-') sli = mapMatch[4].trim();
   }
 
   return { ...co, text, substantial: sub, moderate: mod, slight: sli };
